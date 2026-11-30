@@ -1158,7 +1158,7 @@ public:
 	EvaluableNodeReference InterpretNode_PROFILE(EvaluableNode *en, EvaluableNodeRequestedValueTypes immediate_result);
 
 	//allow the concurrency manager access to the necessary attributes
-	template<typename Traits>
+	template<size_t TaskBufferSize>
 	friend class InterpreterConcurrencyManager;
 	//allow EvaluableNodeManager to access referencing nodes
 	friend class EvaluableNodeManager;

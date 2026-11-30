@@ -4,45 +4,15 @@
 
 #ifdef MULTITHREAD_SUPPORT
 
-namespace InterpreterConcurrencyManagerTraits
+struct InterpreterConcurrencyManagerTaskBufferSizes
 {
-	//base traits - can be left empty or used for defaults
-	struct Default
-	{
-		static constexpr size_t BufferSize = 96;
-		using ModeTag = void;
-	};
-
-	struct NoStack : Default
-	{
-		//must match the parameter size of the tasks.emplace_back lambda in 
-		static constexpr size_t BufferSize = 6 * sizeof(size_t);
-		struct SimpleMode
-		{};
-		using ModeTag = SimpleMode;
-	};
-
-	struct StackWithoutResults : Default
-	{
-		//must match the parameter size of the tasks.emplace_back lambda in 
-		static constexpr size_t BufferSize = 5 * sizeof(size_t);
-		struct StackWithoutResultsMode
-		{};
-		using ModeTag = StackWithoutResultsMode;
-	};
-
-	struct StackWithResults : Default
-	{
-		//must match the parameter size of the tasks.emplace_back lambda in 
-		static constexpr size_t BufferSize = 9 * sizeof(size_t);
-		struct StackWithResultMode
-		{};
-		using ModeTag = StackWithResultMode;
-	};
-}
+	static constexpr size_t NoStack = 7 * sizeof(size_t); //has one parameter the size of two size_t's
+	static constexpr size_t StackWithoutResults = 7 * sizeof(size_t);  //has two parameters the size of two size_t's
+	static constexpr size_t StackWithResults = 9 * sizeof(size_t); //has two parameters the size of two size_t's
+};
 
 //class to manage the data for concurrent execution by an interpreter
-template<typename Traits = InterpreterConcurrencyManagerTraits::Default>
+template<size_t TaskBufferSize>
 class InterpreterConcurrencyManager
 {
 public:
@@ -82,8 +52,7 @@ public:
 	// will allocate an appropriate node matching the type of current_index
 	//result is set to the result of the task
 	template<typename EvaluableNodeRefType>
-		requires std::is_same_v<typename Traits::ModeTag,
-			typename InterpreterConcurrencyManagerTraits::StackWithResults::ModeTag>
+		requires (TaskBufferSize == InterpreterConcurrencyManagerTaskBufferSizes::StackWithResults)
 	void AddTaskWithConstructionStackWithResult(EvaluableNode *node_to_execute,
 		EvaluableNodeImmediateValueWithType current_index,
 		EvaluableNode *current_value,
@@ -92,7 +61,7 @@ public:
 		size_t task_index = curNumTasksAdded++;
 		auto rand_seed = parentInterpreter->randomStream.CreateOtherStreamViaRand();
 
-		//must keep InterpreterConcurrencyManagerTraits::StackWithResults up to date with the
+		//must keep InterpreterConcurrencyManagerTaskBufferSizes::StackWithResults up to date with the
 		// number of params of the following lambda
 		tasks.emplace_back(
 			[this, task_index, rand_seed, node_to_execute, current_index, current_value, &result]
@@ -147,8 +116,7 @@ public:
 	//like the previous definition of AddTaskWithConstructionStackWithResult,
 	//but without keeping results or building a target
 	template<typename EvaluableNodeRefType>
-		requires std::is_same_v<typename Traits::ModeTag,
-			typename InterpreterConcurrencyManagerTraits::StackWithoutResults::ModeTag>
+		requires (TaskBufferSize == InterpreterConcurrencyManagerTaskBufferSizes::StackWithoutResults)
 	void AddTaskWithConstructionStackWithoutResult(EvaluableNode *node_to_execute,
 		EvaluableNodeImmediateValueWithType current_index,
 		EvaluableNode *current_value)
@@ -156,7 +124,7 @@ public:
 		curNumTasksAdded++;
 		auto rand_seed = parentInterpreter->randomStream.CreateOtherStreamViaRand();
 
-		//must keep InterpreterConcurrencyManagerTraits::StackWithoutResults up to date with the
+		//must keep InterpreterConcurrencyManagerTaskBufferSizes::StackWithoutResults up to date with the
 		// number of params of the following lambda
 		tasks.emplace_back(
 			[this, rand_seed, node_to_execute, current_index, current_value]
@@ -190,15 +158,14 @@ public:
 	//Adds a child task to the runtime group using the relative interpreter, executing node_to_execute
 	//if result is specified, it will store the result there, otherwise it will free it
 	template<typename EvaluableNodeRefType>
-		requires std::is_same_v<typename Traits::ModeTag,
-			typename InterpreterConcurrencyManagerTraits::NoStack::ModeTag>
+		requires (TaskBufferSize == InterpreterConcurrencyManagerTaskBufferSizes::NoStack)
 	void AddTask(EvaluableNode *node_to_execute,
 		EvaluableNodeRefType *result = nullptr, EvaluableNodeRequestedValueTypes immediate_results = false)
 	{
 		size_t task_index = curNumTasksAdded++;
 		auto rand_seed = parentInterpreter->randomStream.CreateOtherStreamViaRand();
 
-		//must keep InterpreterConcurrencyManagerTraits::NoStack up to date with the
+		//must keep InterpreterConcurrencyManagerTaskBufferSizes::NoStack up to date with the
 		// number of params of the following lambda
 		tasks.emplace_back(
 			[this, task_index, rand_seed, node_to_execute, result, immediate_results]
@@ -296,7 +263,7 @@ protected:
 	Concurrency::SingleMutex *previousScopeStackMutex;
 
 	//concurrent tasks to be completed
-	std::vector<Concurrency::FixedSizeTask<>> tasks;
+	std::vector<Concurrency::FixedSizeTask<TaskBufferSize, false>> tasks;
 
 	EvaluableNode *targetOriginNode;
 

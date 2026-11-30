@@ -202,7 +202,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_LIST_and_UNORDERED_LIST(Ev
 			//set as needing cycle check; concurrency_manager will clear it if it is not needed when finished
 			new_list->SetNeedCycleCheck(true);
 
-			InterpreterConcurrencyManager<InterpreterConcurrencyManagerTraits::StackWithResults>
+			InterpreterConcurrencyManager<InterpreterConcurrencyManagerTaskBufferSizes::StackWithResults>
 				concurrency_manager(this, num_nodes, en, &new_list);
 
 			//kick off interpreters
@@ -290,7 +290,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_ASSOC(EvaluableNode *en, E
 			//set as needing cycle check; concurrency_manager will clear it if it is not needed when finished
 			new_assoc->SetNeedCycleCheck(true);
 
-			InterpreterConcurrencyManager<InterpreterConcurrencyManagerTraits::StackWithResults>
+			InterpreterConcurrencyManager<InterpreterConcurrencyManagerTaskBufferSizes::StackWithResults>
 				concurrency_manager(this, num_nodes, en, &new_assoc);
 
 			//kick off interpreters

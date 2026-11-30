@@ -331,18 +331,31 @@ namespace Concurrency
 			: tasks(std::move(tasks)), remaining(this->tasks.size()), idleCallback(idle_func)
 		{}
 
-		inline void Drain()
+		//num_completed is the number of tasks already executed by this thread for this group
+		inline void Drain(size_t num_completed = 0)
 		{
 			for(size_t i = next.fetch_add(1); i < tasks.size(); i = next.fetch_add(1))
+			{
 				Execute(i);
+				num_completed++;
+			}
+
+			//a drainer that took no tasks has nothing to clean up or publish
+			if(num_completed == 0)
+				return;
+
 			idleCallback();
+
+			//only publish completion after idleCallback has released anything retained by this thread
+			if(remaining.fetch_sub(num_completed, std::memory_order_acq_rel) == num_completed)
+				remaining.notify_all();
 		}
 
 		inline void Join()
 		{
 			//first element is accounted for by default value of next
 			Execute(0);
-			Drain();
+			Drain(1);
 
 			PauseActivity pause;
 
@@ -356,11 +369,7 @@ namespace Concurrency
 		inline void Execute(size_t i)
 		{
 			tasks[i]();
-
-			//mark task as done and if done, notify all that it's all done
 			tasks[i].Reset();
-			if(remaining.fetch_sub(1, std::memory_order_acq_rel) == 1)
-				remaining.notify_all();
 		}
 
 		std::vector<FuncType> tasks;

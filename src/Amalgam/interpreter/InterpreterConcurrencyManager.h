@@ -9,14 +9,14 @@ namespace InterpreterConcurrencyManagerTraits
 	//base traits - can be left empty or used for defaults
 	struct Default
 	{
-		static constexpr size_t BufferSize = 80;
+		static constexpr size_t BufferSize = 72;
 		using ModeTag = void;
 	};
 
 	struct NoStack : Default
 	{
-		//must match the parameter size of the tasks.emplace_back lambda in 
-		static constexpr size_t BufferSize = 6 * sizeof(size_t);
+		//must be at least the size of the AddTask lambda
+		static constexpr size_t BufferSize = 7 * sizeof(size_t);
 		struct SimpleMode
 		{};
 		using ModeTag = SimpleMode;
@@ -24,8 +24,8 @@ namespace InterpreterConcurrencyManagerTraits
 
 	struct StackWithoutResults : Default
 	{
-		//must match the parameter size of the tasks.emplace_back lambda in 
-		static constexpr size_t BufferSize = 5 * sizeof(size_t);
+		//must be at least the size of the AddTaskWithConstructionStackWithoutResult lambda
+		static constexpr size_t BufferSize = 7 * sizeof(size_t);
 		struct StackWithoutResultsMode
 		{};
 		using ModeTag = StackWithoutResultsMode;
@@ -33,8 +33,8 @@ namespace InterpreterConcurrencyManagerTraits
 
 	struct StackWithResults : Default
 	{
-		//must match the parameter size of the tasks.emplace_back lambda in 
-		static constexpr size_t BufferSize = 7 * sizeof(size_t);
+		//must be at least the size of the AddTaskWithConstructionStackWithResult lambda
+		static constexpr size_t BufferSize = 9 * sizeof(size_t);
 		struct StackWithResultMode
 		{};
 		using ModeTag = StackWithResultMode;
@@ -126,7 +126,7 @@ public:
 		auto rand_seed = parentInterpreter->randomStream.CreateOtherStreamViaRand();
 
 		//must keep InterpreterConcurrencyManagerTraits::StackWithResults up to date with the
-		// number of params of the following lambda
+		// size of the following lambda
 		tasks.emplace_back(
 			[this, task_index, rand_seed, node_to_execute, current_index, current_value, &result]
 		{
@@ -188,7 +188,7 @@ public:
 		auto rand_seed = parentInterpreter->randomStream.CreateOtherStreamViaRand();
 
 		//must keep InterpreterConcurrencyManagerTraits::StackWithoutResults up to date with the
-		// number of params of the following lambda
+		// size of the following lambda
 		tasks.emplace_back(
 			[this, rand_seed, node_to_execute, current_index, current_value]
 		{
@@ -228,7 +228,7 @@ public:
 		auto rand_seed = parentInterpreter->randomStream.CreateOtherStreamViaRand();
 
 		//must keep InterpreterConcurrencyManagerTraits::NoStack up to date with the
-		// number of params of the following lambda
+		// size of the following lambda
 		tasks.emplace_back(
 			[this, task_index, rand_seed, node_to_execute, result, immediate_results]
 		{
@@ -332,7 +332,7 @@ protected:
 	Concurrency::SingleMutex *previousScopeStackMutex;
 
 	//concurrent tasks to be completed
-	std::vector<Concurrency::FixedSizeTask<>> tasks;
+	std::vector<Concurrency::FixedSizeTask<Traits::BufferSize>> tasks;
 
 	EvaluableNode *targetOriginNode;
 

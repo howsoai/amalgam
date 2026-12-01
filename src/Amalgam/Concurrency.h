@@ -112,52 +112,53 @@ namespace Concurrency
 	//constant memory sized holder for a task that is big enough to
 	//cover most small tasks via small buffer optimization, but will allocate on the heap
 	//if needed.  note that for performance, it assumes it will be given a valid task
-	//before being executed
-	template<size_t bufferSize = 72>
+	//before being executed.
+	//if paramsNeedLifecycle is true, then it will maintain constructors, destructors, and move
+	//operations for parameters, but if all parameters are composed of primitive types then it can be set to false
+	//for performance
+	template<size_t bufferSize, bool paramsNeedLifecycle = true>
 	struct FixedSizeTask
 	{
 	public:
 		FixedSizeTask() = default;
-		FixedSizeTask(const FixedSizeTask &) = delete;
-		FixedSizeTask &operator=(const FixedSizeTask &) = delete;
+		FixedSizeTask(const FixedSizeTask &)
+			requires (paramsNeedLifecycle) = delete;
 
-		template<typename F> requires (!std::is_same_v<std::decay_t<F>, FixedSizeTask<bufferSize>>)
-		explicit FixedSizeTask(F &&f)
+		FixedSizeTask &operator=(const FixedSizeTask &)
+			requires (paramsNeedLifecycle) = delete;
+
+		template<typename F> requires (!std::is_same_v<std::decay_t<F>,
+			FixedSizeTask<bufferSize, paramsNeedLifecycle>>)
+		explicit FixedSizeTask(F &&f) noexcept
 		{
 			using FuncType = std::decay_t<F>;
 			static_assert(sizeof(FuncType) <= bufferSize, "Task capture exceeds inline storage");
-			static constexpr Operations new_operations = {
-				[](void *p) { (*std::launder(reinterpret_cast<FuncType *>(p)))(); },
-				[](void *dst, void *src)
-				{
-					auto *source = std::launder(reinterpret_cast<FuncType *>(src));
-					new (dst) FuncType(std::move(*source));
-					source->~FuncType();
-				},
-				[](void *p) { std::launder(reinterpret_cast<FuncType *>(p))->~FuncType(); }
-			};
+
 			new (buffer) FuncType(std::forward<F>(f));
-			operations = &new_operations;
-		}
 
-		FixedSizeTask(FixedSizeTask<bufferSize> &&other) noexcept
-			: operations(std::exchange(other.operations, nullptr))
-		{
-			if(operations)
-				operations->move(buffer, other.buffer);
-		}
-
-		FixedSizeTask &operator=(FixedSizeTask<bufferSize> &&other) noexcept
-		{
-			if(this != &other)
+			static constexpr void (*execute_ptr)(void *) = [](void *p)
 			{
-				Reset();
-				operations = std::exchange(other.operations, nullptr);
-				if(operations)
-					operations->move(buffer, other.buffer);
+				(*std::launder(reinterpret_cast<FuncType *>(p)))();
+			};
+			execute = execute_ptr;
+
+			if constexpr(paramsNeedLifecycle)
+			{
+				static constexpr OptionalOperations new_operations = {
+					[](void *dst, void *src)
+					{
+						auto *source = std::launder(reinterpret_cast<FuncType *>(src));
+						new (dst) FuncType(std::move(*source));
+						source->~FuncType();
+					},
+					[](void *p) { std::launder(reinterpret_cast<FuncType *>(p))->~FuncType(); }
+				};
+				operations = &new_operations;
 			}
-			return *this;
 		}
+
+		FixedSizeTask(FixedSizeTask &&) noexcept = default;
+		FixedSizeTask &operator=(FixedSizeTask &&) noexcept = default;
 
 		~FixedSizeTask()
 		{
@@ -166,26 +167,31 @@ namespace Concurrency
 
 		void Reset() noexcept
 		{
-			if(operations)
-				std::exchange(operations, nullptr)->destroy(buffer);
+			if constexpr(paramsNeedLifecycle)
+			{
+				if(operations)
+					std::exchange(operations, nullptr)->destroy(buffer);
+			}
 		}
 
 		//only populated tasks may be invoked
 		void operator()()
 		{
-			operations->execute(buffer);
+			execute(buffer);
 		}
 
 	private:
 		alignas(std::max_align_t) std::byte buffer[bufferSize];
+		void (*execute)(void *) = nullptr;
 
-		struct Operations
+		struct OptionalOperations
 		{
-			void (*execute)(void *);
 			void (*move)(void *, void *);
 			void (*destroy)(void *);
 		};
-		const Operations *operations = nullptr;
+		//only include if needed
+		std::conditional_t<paramsNeedLifecycle, const OptionalOperations *, std::monostate>
+			operations = {};
 	};
 
 	struct ConcurrentExecutor;
@@ -499,17 +505,20 @@ inline void IterateOverConcurrentlyIfPossible(ContainerType &container, Function
 		{
 			//determine how big FixedSizeTask needs to be
 			using ValueType = typename ContainerType::value_type;
+
 			using TaskLambda = decltype([
 				index = std::declval<size_t>(),
 				value = std::declval<ValueType>(),
 				&func = std::declval<FunctionType &>()
 			] {});
 
-			std::vector<Concurrency::FixedSizeTask<sizeof(TaskLambda)>> tasks;
+			std::vector<Concurrency::FixedSizeTask<sizeof(TaskLambda), false>> tasks;
 			tasks.reserve(container.size());
 			for(auto value : container)
 			{
-				tasks.emplace_back([index, value, &func] { func(index, value); });
+				tasks.emplace_back([index, value, &func] {
+					func(index, value);
+				});
 				index++;
 			}
 			Concurrency::RunInterpreterTasks(std::move(tasks));

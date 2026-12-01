@@ -140,7 +140,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_RANGE(EvaluableNode *en, E
 	#ifdef MULTITHREAD_SUPPORT
 		if(en->GetConcurrency() && num_nodes > 1)
 		{
-			InterpreterConcurrencyManager<InterpreterConcurrencyManagerTraits::StackWithoutResults>
+			InterpreterConcurrencyManager<InterpreterConcurrencyManagerTaskBufferSizes::StackWithoutResults>
 				concurrency_manager(this, num_nodes, nullptr, nullptr);
 
 			for(size_t node_index = 0; node_index < num_nodes; node_index++)
@@ -179,7 +179,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_RANGE(EvaluableNode *en, E
 		//set as needing cycle check; concurrency_manager will clear it if it is not needed when finished
 		result->SetNeedCycleCheck(true);
 
-		InterpreterConcurrencyManager<InterpreterConcurrencyManagerTraits::StackWithResults>
+		InterpreterConcurrencyManager<InterpreterConcurrencyManagerTaskBufferSizes::StackWithResults>
 			concurrency_manager(this, num_nodes, nullptr, &result);
 
 		for(size_t node_index = 0; node_index < num_nodes; node_index++)
@@ -558,7 +558,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MAP(EvaluableNode *en, Eva
 
 				if(immediate_result.NoValueRequested())
 				{
-					InterpreterConcurrencyManager<InterpreterConcurrencyManagerTraits::StackWithoutResults>
+					InterpreterConcurrencyManager<InterpreterConcurrencyManagerTaskBufferSizes::StackWithoutResults>
 						concurrency_manager(this, num_nodes, nullptr, nullptr);
 
 					for(size_t node_index = 0; node_index < num_nodes; node_index++)
@@ -571,7 +571,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MAP(EvaluableNode *en, Eva
 				}
 				else //not immediate
 				{
-					InterpreterConcurrencyManager<InterpreterConcurrencyManagerTraits::StackWithResults> concurrency_manager(this, num_nodes, list, &result);
+					InterpreterConcurrencyManager<InterpreterConcurrencyManagerTaskBufferSizes::StackWithResults> concurrency_manager(this, num_nodes, list, &result);
 
 					//create result_list as a copy of the current list, but without child nodes
 					result = EvaluableNodeReference(evaluableNodeManager->AllocNode(list->GetType()), true);
@@ -673,7 +673,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MAP(EvaluableNode *en, Eva
 
 				if(immediate_result.NoValueRequested())
 				{
-					InterpreterConcurrencyManager<InterpreterConcurrencyManagerTraits::StackWithoutResults>
+					InterpreterConcurrencyManager<InterpreterConcurrencyManagerTaskBufferSizes::StackWithoutResults>
 						concurrency_manager(this, num_nodes, nullptr, nullptr);
 
 					for(auto &[list_id, list_node] : list_mcn)
@@ -686,7 +686,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MAP(EvaluableNode *en, Eva
 				}
 				else //not immediate
 				{
-					InterpreterConcurrencyManager<InterpreterConcurrencyManagerTraits::StackWithResults>
+					InterpreterConcurrencyManager<InterpreterConcurrencyManagerTaskBufferSizes::StackWithResults>
 						concurrency_manager(this, num_nodes, list, &result);
 
 					//create result_list as a copy of the current list, but without child nodes
@@ -1326,7 +1326,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_FILTER(EvaluableNode *en, 
 
 			std::vector<EvaluableNodeReference> evaluations(num_nodes);
 
-			InterpreterConcurrencyManager<InterpreterConcurrencyManagerTraits::StackWithResults>
+			InterpreterConcurrencyManager<InterpreterConcurrencyManagerTaskBufferSizes::StackWithResults>
 				concurrency_manager(this, num_nodes, list, &result_list);
 
 			for(size_t node_index = 0; node_index < num_nodes; node_index++)
@@ -1438,7 +1438,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_FILTER(EvaluableNode *en, 
 
 		std::vector<EvaluableNodeReference> evaluations(num_nodes);
 
-		InterpreterConcurrencyManager<InterpreterConcurrencyManagerTraits::StackWithResults>
+		InterpreterConcurrencyManager<InterpreterConcurrencyManagerTaskBufferSizes::StackWithResults>
 			concurrency_manager(this, num_nodes, list, &result_list);
 
 		//kick off interpreters
@@ -2004,7 +2004,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_ASSOCIATE(EvaluableNode *e
 
 			std::vector<EvaluableNodeReference> results(num_nodes / 2);
 
-			InterpreterConcurrencyManager<InterpreterConcurrencyManagerTraits::StackWithResults>
+			InterpreterConcurrencyManager<InterpreterConcurrencyManagerTaskBufferSizes::StackWithResults>
 				concurrency_manager(this, num_nodes / 2, en, &new_assoc);
 
 			//kick off interpreters

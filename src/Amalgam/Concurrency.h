@@ -106,6 +106,13 @@ namespace Concurrency
 	}
 
 #ifdef MULTITHREAD_SUPPORT
+	//lets an empty member occupy no storage; MSVC ignores the standard attribute to preserve its ABI
+#if defined(_MSC_VER)
+#define AMALGAM_NO_UNIQUE_ADDRESS [[msvc::no_unique_address]]
+#else
+#define AMALGAM_NO_UNIQUE_ADDRESS [[no_unique_address]]
+#endif
+
 	//a set of potentially concurrent tasks at a given level of the execution graph
 	using TaskSet = tf::Taskflow;
 
@@ -190,9 +197,13 @@ namespace Concurrency
 			void (*destroy)(void *);
 		};
 		//only include if needed
-		std::conditional_t<paramsNeedLifecycle, const OptionalOperations *, std::monostate>
+		AMALGAM_NO_UNIQUE_ADDRESS std::conditional_t<paramsNeedLifecycle, const OptionalOperations *, std::monostate>
 			operations = {};
 	};
+
+	//without lifecycle operations, a task must only be its buffer and execute pointer
+	static_assert(sizeof(FixedSizeTask<2 * alignof(std::max_align_t) - sizeof(void (*)(void *)), false>)
+		== 2 * alignof(std::max_align_t));
 
 	struct ConcurrentExecutor;
 	inline thread_local ConcurrentExecutor *concurrent_executor = nullptr;

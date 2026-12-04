@@ -121,6 +121,21 @@ RandomStream RandomStream::CreateOtherStreamViaString(const std::string &seed_st
 	return new_stream;
 }
 
+RandomStream RandomStream::CreateOtherStreamViaIndex(size_t index) const
+{
+	RandomStream new_stream;
+
+	//use the current state as the starting point
+	new_stream.state = this->state;
+
+	//use the index as the stream ID / increment
+	//PCG requires the increment to be odd for full period
+	new_stream.increment = (static_cast<uint64_t>(index) << 1) | 1;
+
+	return new_stream;
+}
+
+
 RandomStream RandomStream::CreateOtherStreamViaRand()
 {
 	RandomStream new_stream;

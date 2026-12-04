@@ -39,6 +39,9 @@ public:
 	//returns a RandomStream based on this stream's current state and seed_string parameter
 	RandomStream CreateOtherStreamViaString(const std::string &seed_string);
 
+	//returns a new random stream based on this stream's current state and the index parameter
+	RandomStream CreateOtherStreamViaIndex(size_t index) const;
+
 	//consumes random numbers from the stream to create a new RandomStream
 	RandomStream CreateOtherStreamViaRand();
 

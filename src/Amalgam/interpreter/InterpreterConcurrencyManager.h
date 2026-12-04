@@ -6,10 +6,12 @@
 
 struct InterpreterConcurrencyManagerTaskBufferSizes
 {
-	static constexpr size_t NoStack = 7 * sizeof(size_t); //has one parameter the size of two size_t's
-	static constexpr size_t StackWithoutResults = 7 * sizeof(size_t);  //has two parameters the size of two size_t's
-	static constexpr size_t StackWithResults = 9 * sizeof(size_t); //has two parameters the size of two size_t's
+	static constexpr size_t NoStack = 5 * sizeof(size_t);
+	static constexpr size_t StackWithoutResults = 6 * sizeof(size_t); //has one parameter the size of two size_t's
+	static constexpr size_t StackWithResults = 7 * sizeof(size_t); //has one parameter the size of two size_t's
 };
+
+//TODO 26394: what other params can be made as part of the main container?  immediate_results is a candidate, maybe node_to_execute if it is identical for all
 
 //empty base class to be able to compare pointers
 class InterpreterConcurrencyManagerBase
@@ -46,6 +48,9 @@ public:
 		//since each thread has a copy of the constructionStack, it's possible that more than one of the threads
 		//obtains previous_results, so they must all be marked as not unique
 		parentInterpreter->RemoveUniquenessFromPreviousResultsInConstructionStack();
+
+		//advance random number stream so child tasks have unique random streams
+		parentInterpreter->randomStream.RandUInt32();
 
 		//need to create a mutex for all interpreters that will be called
 		previousScopeStackMutex = std::exchange(parentInterpreter->scopeStackMutex, &scopeStackMutex);
@@ -92,13 +97,14 @@ public:
 		EvaluableNodeRefType &result)
 	{
 		size_t task_index = curNumTasksAdded++;
-		auto rand_seed = parentInterpreter->randomStream.CreateOtherStreamViaRand();
 
 		//must keep InterpreterConcurrencyManagerTaskBufferSizes::StackWithResults up to date with the
 		// number of params of the following lambda
 		tasks.emplace_back(
-			[this, task_index, rand_seed, node_to_execute, current_index, current_value, &result]
+			[this, task_index, node_to_execute, current_index, current_value, &result]
 		{
+			auto rand_seed = parentInterpreter->randomStream.CreateOtherStreamViaIndex(task_index);
+
 			Interpreter interpreter(parentInterpreter->evaluableNodeManager, rand_seed,
 				parentInterpreter->writeListeners, parentInterpreter->printListener,
 				parentInterpreter->interpreterConstraints, parentInterpreter->curEntity, parentInterpreter);
@@ -152,14 +158,15 @@ public:
 		EvaluableNodeImmediateValueWithType current_index,
 		EvaluableNode *current_value)
 	{
-		curNumTasksAdded++;
-		auto rand_seed = parentInterpreter->randomStream.CreateOtherStreamViaRand();
+		size_t task_index = curNumTasksAdded++;
 
 		//must keep InterpreterConcurrencyManagerTaskBufferSizes::StackWithoutResults up to date with the
 		// number of params of the following lambda
 		tasks.emplace_back(
-			[this, rand_seed, node_to_execute, current_index, current_value]
+			[this, task_index, node_to_execute, current_index, current_value]
 		{
+			auto rand_seed = parentInterpreter->randomStream.CreateOtherStreamViaIndex(task_index);
+
 			Interpreter interpreter(parentInterpreter->evaluableNodeManager, rand_seed,
 				parentInterpreter->writeListeners, parentInterpreter->printListener,
 				parentInterpreter->interpreterConstraints, parentInterpreter->curEntity, parentInterpreter);
@@ -184,7 +191,7 @@ public:
 		);
 	}
 
-	//Adds a child task to the runtime group using the relative interpreter, executing node_to_execute
+	//adds a child task to the runtime group using the relative interpreter, executing node_to_execute
 	//if result is specified, it will store the result there, otherwise it will free it
 	template<typename EvaluableNodeRefType>
 		requires (TaskBufferSize == InterpreterConcurrencyManagerTaskBufferSizes::NoStack)
@@ -192,13 +199,14 @@ public:
 		EvaluableNodeRefType *result = nullptr, EvaluableNodeRequestedValueTypes immediate_results = false)
 	{
 		size_t task_index = curNumTasksAdded++;
-		auto rand_seed = parentInterpreter->randomStream.CreateOtherStreamViaRand();
 
 		//must keep InterpreterConcurrencyManagerTaskBufferSizes::NoStack up to date with the
 		// number of params of the following lambda
 		tasks.emplace_back(
-			[this, task_index, rand_seed, node_to_execute, result, immediate_results]
+			[this, task_index, node_to_execute, result, immediate_results]
 		{
+			auto rand_seed = parentInterpreter->randomStream.CreateOtherStreamViaIndex(task_index);
+
 			Interpreter interpreter(parentInterpreter->evaluableNodeManager, rand_seed,
 				parentInterpreter->writeListeners, parentInterpreter->printListener,
 				parentInterpreter->interpreterConstraints, parentInterpreter->curEntity, parentInterpreter);

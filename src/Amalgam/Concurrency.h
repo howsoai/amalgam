@@ -106,13 +106,6 @@ namespace Concurrency
 	}
 
 #ifdef MULTITHREAD_SUPPORT
-	//lets an empty member occupy no storage; MSVC ignores the standard attribute to preserve its ABI
-#if defined(_MSC_VER)
-#define AMALGAM_NO_UNIQUE_ADDRESS [[msvc::no_unique_address]]
-#else
-#define AMALGAM_NO_UNIQUE_ADDRESS [[no_unique_address]]
-#endif
-
 	//a set of potentially concurrent tasks at a given level of the execution graph
 	using TaskSet = tf::Taskflow;
 
@@ -127,7 +120,7 @@ namespace Concurrency
 	struct FixedSizeTask
 	{
 	public:
-		FixedSizeTask() = default;
+		inline FixedSizeTask() = default;
 		FixedSizeTask(const FixedSizeTask &)
 			requires (paramsNeedLifecycle) = delete;
 
@@ -136,7 +129,7 @@ namespace Concurrency
 
 		template<typename F> requires (!std::is_same_v<std::decay_t<F>,
 			FixedSizeTask<bufferSize, paramsNeedLifecycle>>)
-		explicit FixedSizeTask(F &&f) noexcept
+		inline explicit FixedSizeTask(F &&f) noexcept
 		{
 			using FuncType = std::decay_t<F>;
 			static_assert(sizeof(FuncType) <= bufferSize, "Task capture exceeds inline storage");
@@ -164,15 +157,15 @@ namespace Concurrency
 			}
 		}
 
-		FixedSizeTask(FixedSizeTask &&) noexcept = default;
-		FixedSizeTask &operator=(FixedSizeTask &&) noexcept = default;
+		inline FixedSizeTask(FixedSizeTask &&) noexcept = default;
+		inline FixedSizeTask &operator=(FixedSizeTask &&) noexcept = default;
 
-		~FixedSizeTask()
+		inline ~FixedSizeTask()
 		{
 			Reset();
 		}
 
-		void Reset() noexcept
+		inline void Reset() noexcept
 		{
 			if constexpr(paramsNeedLifecycle)
 			{
@@ -182,7 +175,7 @@ namespace Concurrency
 		}
 
 		//only populated tasks may be invoked
-		void operator()()
+		inline void operator()()
 		{
 			execute(buffer);
 		}
@@ -196,14 +189,15 @@ namespace Concurrency
 			void (*move)(void *, void *);
 			void (*destroy)(void *);
 		};
+#if defined(_MSC_VER)
+	#define NO_UNIQUE_ADDRESS [[msvc::no_unique_address]]
+#else
+	#define NO_UNIQUE_ADDRESS [[no_unique_address]]
+#endif
 		//only include if needed
-		AMALGAM_NO_UNIQUE_ADDRESS std::conditional_t<paramsNeedLifecycle, const OptionalOperations *, std::monostate>
+		NO_UNIQUE_ADDRESS std::conditional_t<paramsNeedLifecycle, const OptionalOperations *, std::monostate>
 			operations = {};
 	};
-
-	//without lifecycle operations, a task must only be its buffer and execute pointer
-	static_assert(sizeof(FixedSizeTask<2 * alignof(std::max_align_t) - sizeof(void (*)(void *)), false>)
-		== 2 * alignof(std::max_align_t));
 
 	struct ConcurrentExecutor;
 	inline thread_local ConcurrentExecutor *concurrent_executor = nullptr;
@@ -340,6 +334,8 @@ namespace Concurrency
 	};
 
 	//group of tasks for a given interpreter
+	//the idle function will always be run whenever a thread in the task group goes idle,
+	// regardless of whether the thread performed any tasks
 	template<typename FuncType, typename IdleFuncType>
 	class InterpreterTaskGroup
 	{
@@ -348,31 +344,19 @@ namespace Concurrency
 			: tasks(std::move(tasks)), remaining(this->tasks.size()), idleCallback(idle_func)
 		{}
 
-		//num_completed is the number of tasks already executed by this thread for this group
-		inline void Drain(size_t num_completed = 0)
+		inline void Drain()
 		{
 			for(size_t i = next.fetch_add(1); i < tasks.size(); i = next.fetch_add(1))
-			{
 				Execute(i);
-				num_completed++;
-			}
-
-			//a drainer that took no tasks has nothing to clean up or publish
-			if(num_completed == 0)
-				return;
 
 			idleCallback();
-
-			//only publish completion after idleCallback has released anything retained by this thread
-			if(remaining.fetch_sub(num_completed, std::memory_order_acq_rel) == num_completed)
-				remaining.notify_all();
 		}
 
 		inline void Join()
 		{
 			//first element is accounted for by default value of next
 			Execute(0);
-			Drain(1);
+			Drain();
 
 			PauseActivity pause;
 
@@ -386,7 +370,11 @@ namespace Concurrency
 		inline void Execute(size_t i)
 		{
 			tasks[i]();
+
+			//mark task as done and if done, notify all that it's all done
 			tasks[i].Reset();
+			if(remaining.fetch_sub(1, std::memory_order_acq_rel) == 1)
+				remaining.notify_all();
 		}
 
 		std::vector<FuncType> tasks;

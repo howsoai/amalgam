@@ -343,9 +343,6 @@ protected:
 	//uses current location and and counts upward
 	size_t resultsSaverFirstTaskOffset;
 
-	//current task offset, which started at resultsSaverFirstTaskOffset
-	size_t resultsSaverCurrentTaskOffset;
-
 	//number of tasks added so far
 	size_t curNumTasksAdded;
 };

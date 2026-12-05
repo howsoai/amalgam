@@ -6,12 +6,13 @@
 
 struct InterpreterConcurrencyManagerTaskBufferSizes
 {
-	static constexpr size_t NoStack = 5 * sizeof(size_t);
+	static constexpr size_t NoStack = 4 * sizeof(size_t);
 	static constexpr size_t StackWithoutResults = 6 * sizeof(size_t); //has one parameter the size of two size_t's
 	static constexpr size_t StackWithResults = 7 * sizeof(size_t); //has one parameter the size of two size_t's
 };
 
-//TODO 26394: what other params can be made as part of the main container?  immediate_results is a candidate, maybe node_to_execute if it is identical for all
+//TODO 26394: what other params can be made as part of the main container?  maybe node_to_execute if it is identical for all
+//TODO 26394: move much of InterpreterConcurrencyManager to InterpreterConcurrencyManagerBase, make child classes storing only what is needed instead of templates
 
 //empty base class to be able to compare pointers
 class InterpreterConcurrencyManagerBase
@@ -25,10 +26,12 @@ public:
 
 	//constructs the concurrency manager.  Assumes parent_interpreter is NOT null
 	InterpreterConcurrencyManager(Interpreter *parent_interpreter, size_t num_tasks,
-		EvaluableNode *target_origin_node, EvaluableNodeReference *target_node)
+		EvaluableNode *target_origin_node, EvaluableNodeReference *target_node,
+		EvaluableNodeRequestedValueTypes immediate_results = EvaluableNodeRequestedValueTypes::Type::NULL_VALUE)
 	{
 		targetOriginNode = target_origin_node;
 		targetNode = target_node;
+		requestedImmediateResultsType = immediate_results;
 		resultsUnique = true;
 		resultsUniqueUnreferencedTopNode = true;
 		resultsNeedCycleCheck = false;
@@ -195,15 +198,14 @@ public:
 	//if result is specified, it will store the result there, otherwise it will free it
 	template<typename EvaluableNodeRefType>
 		requires (TaskBufferSize == InterpreterConcurrencyManagerTaskBufferSizes::NoStack)
-	void AddTask(EvaluableNode *node_to_execute,
-		EvaluableNodeRefType *result = nullptr, EvaluableNodeRequestedValueTypes immediate_results = false)
+	void AddTask(EvaluableNode *node_to_execute, EvaluableNodeRefType *result)
 	{
 		size_t task_index = curNumTasksAdded++;
 
 		//must keep InterpreterConcurrencyManagerTaskBufferSizes::NoStack up to date with the
 		// number of params of the following lambda
 		tasks.emplace_back(
-			[this, task_index, node_to_execute, result, immediate_results]
+			[this, task_index, node_to_execute, result]
 		{
 			auto rand_seed = parentInterpreter->randomStream.CreateOtherStreamViaIndex(task_index);
 
@@ -218,7 +220,7 @@ public:
 			std::vector<ConstructionStackEntry> construction_stack(parentInterpreter->constructionStack);
 
 			auto result_ref = interpreter.ExecuteNode(node_to_execute, nullptr, &opcode_stack,
-				&construction_stack, immediate_results, false);
+				&construction_stack, requestedImmediateResultsType, false);
 
 			if(interpreter.DoesConstructionStackHaveExecutionSideEffects())
 				resultsSideEffect = true;
@@ -312,6 +314,8 @@ protected:
 	EvaluableNode *targetOriginNode;
 
 	EvaluableNodeReference *targetNode;
+
+	EvaluableNodeRequestedValueTypes requestedImmediateResultsType;
 
 	//structure to keep track of the stack to prevent results from being garbage collected
 	EvaluableNodeStackStateSaver resultsSaver;

@@ -16,7 +16,15 @@ struct InterpreterConcurrencyManagerTaskBufferSizes
 
 //empty base class to be able to compare pointers
 class InterpreterConcurrencyManagerBase
-{};
+{
+protected:
+	//the parent and children borrow this mutex until the synchronous join
+	Concurrency::SingleMutex scopeStackMutex;
+	Concurrency::SingleMutex *previousScopeStackMutex;
+
+	//interpreter that is running all the concurrent interpreters
+	Interpreter *parentInterpreter;
+};
 
 //class to manage the data for concurrent execution by an interpreter
 template<size_t TaskBufferSize>
@@ -39,7 +47,6 @@ public:
 		resultsSideEffect = false;
 
 		parentInterpreter = parent_interpreter;
-		numTasks = num_tasks;
 		curNumTasksAdded = 0;
 		tasks.reserve(num_tasks);
 
@@ -304,9 +311,6 @@ public:
 	}
 
 protected:
-	//The parent and children borrow this mutex until the synchronous join.
-	Concurrency::SingleMutex scopeStackMutex;
-	Concurrency::SingleMutex *previousScopeStackMutex;
 
 	//concurrent tasks to be completed
 	std::vector<Concurrency::FixedSizeTask<TaskBufferSize, false>> tasks;
@@ -319,9 +323,6 @@ protected:
 
 	//structure to keep track of the stack to prevent results from being garbage collected
 	EvaluableNodeStackStateSaver resultsSaver;
-
-	//interpreter that is running all the concurrent interpreters
-	Interpreter *parentInterpreter;
 
 	//if true, indicates all results are unique
 	std::atomic_bool resultsUnique;
@@ -337,9 +338,6 @@ protected:
 
 	//if true, indicates there was a side effect
 	std::atomic_bool resultsSideEffect;
-
-	//the total number of tasks to be processed
-	size_t numTasks;
 
 	//offset for the first task in resultsSaver, up to numTasks
 	//uses current location and and counts upward

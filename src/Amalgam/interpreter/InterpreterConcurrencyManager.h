@@ -141,7 +141,8 @@ public:
 	//constructs the concurrency manager.  Assumes parent_interpreter is NOT null
 	InterpreterConcurrencyManagerConstructionStackWithoutResults(Interpreter *parent_interpreter, size_t num_tasks,
 		EvaluableNode *_function)
-		: InterpreterConcurrencyManagerTasks<taskBufferSizeConstructionStackWithoutResults>(parent_interpreter, num_tasks), function(_function)
+		: InterpreterConcurrencyManagerTasks<taskBufferSizeConstructionStackWithoutResults>(
+			parent_interpreter, num_tasks), function(_function)
 	{ }
 
 	//like the previous definition of AddTaskWithConstructionStackWithResult,
@@ -181,6 +182,91 @@ public:
 protected:
 	//node to execute
 	EvaluableNode *function;
+};
+
+//class to manage the data for concurrent execution by an interpreter
+//has one parameter the size of two size_t's
+static constexpr size_t taskBufferSizeConstructionNoStack = 2 * sizeof(size_t);
+class InterpreterConcurrencyManagerConstructionNoStack
+	: public InterpreterConcurrencyManagerTasks<taskBufferSizeConstructionStackWithoutResults>
+{
+public:
+	using InterpreterConcurrencyManagerTasks<taskBufferSizeConstructionStackWithoutResults>::tasks;
+	using InterpreterConcurrencyManagerTasks<taskBufferSizeConstructionStackWithoutResults>::parentInterpreter;
+	using InterpreterConcurrencyManagerTasks<taskBufferSizeConstructionStackWithoutResults>::randSeed;
+	using InterpreterConcurrencyManagerTasks<taskBufferSizeConstructionStackWithoutResults>::resultsSideEffect;
+	using InterpreterConcurrencyManagerTasks<taskBufferSizeConstructionStackWithoutResults>::InitializeReusableLock;
+	using InterpreterConcurrencyManagerTasks<taskBufferSizeConstructionStackWithoutResults>::ReleaseReusableLock;
+
+	//constructs the concurrency manager.  Assumes parent_interpreter is NOT null
+	InterpreterConcurrencyManagerConstructionNoStack(Interpreter *parent_interpreter,
+		EvaluableNode::OrderedType &_nodes, std::vector<EvaluableNodeReference> &_results,
+		EvaluableNodeRequestedValueTypes immediate_results)
+		: InterpreterConcurrencyManagerTasks<taskBufferSizeConstructionStackWithoutResults>(
+			parent_interpreter, _nodes.size()),
+		nodes(_nodes), results(_results), requestedImmediateResultsType(immediate_results)
+	{
+		//create space to store all of these nodes on the stack, but won't copy these over to the other interpreters
+		resultsSaver = parent_interpreter->CreateOpcodeStackStateSaver();
+		resultsSaverFirstTaskOffset = resultsSaver.GetIndexOfFirstElement();
+		resultsSaver.ReserveNodes(nodes.size());
+	}
+
+	void ExecuteTasks()
+	{
+		results.resize(nodes.size());
+		for(size_t task_index = 0; task_index < nodes.size(); task_index++)
+		{
+			tasks.emplace_back(
+				[this, task_index]
+			{
+				auto rand_seed = RandomStream::CreateOtherStreamViaSeedAndIndex(randSeed, task_index);
+
+				Interpreter interpreter(parentInterpreter->evaluableNodeManager, rand_seed,
+					parentInterpreter->writeListeners, parentInterpreter->printListener,
+					parentInterpreter->interpreterConstraints, parentInterpreter->curEntity, parentInterpreter);
+
+				InitializeReusableLock(interpreter);
+
+				std::vector<EvaluableNode *> opcode_stack(begin(parentInterpreter->opcodeStackNodes),
+					begin(parentInterpreter->opcodeStackNodes) + resultsSaverFirstTaskOffset);
+
+				std::vector<ConstructionStackEntry> construction_stack(parentInterpreter->constructionStack);
+
+				EvaluableNodeReference &result_ref = results[task_index];
+
+				result_ref = interpreter.ExecuteNode(nodes[task_index], nullptr, &opcode_stack,
+					&construction_stack, requestedImmediateResultsType, false);
+
+				if(interpreter.DoesConstructionStackHaveExecutionSideEffects())
+					resultsSideEffect = true;
+
+				results[task_index] = result_ref;
+
+				//only save the result if it's not immediate
+				if(!result_ref.IsImmediateValue())
+					resultsSaver.SetStackElement(resultsSaverFirstTaskOffset + task_index, results[task_index]);
+
+				ReleaseReusableLock(interpreter);
+			}
+			);
+		}
+
+		CompleteConcurrentExecution();
+	}
+
+protected:
+
+	EvaluableNode::OrderedType &nodes;
+	std::vector<EvaluableNodeReference> &results;
+	EvaluableNodeRequestedValueTypes requestedImmediateResultsType;
+
+	//structure to keep track of the stack to prevent results from being garbage collected
+	EvaluableNodeStackStateSaver resultsSaver;
+
+	//offset for the first task in resultsSaver, up to numTasks
+	//uses current location and and counts upward
+	size_t resultsSaverFirstTaskOffset;
 };
 
 //class to manage the data for concurrent execution by an interpreter
@@ -276,69 +362,6 @@ public:
 
 			result = result_ref;
 			resultsSaver.SetStackElement(resultsSaverFirstTaskOffset + task_index, result);
-
-			ReleaseReusableLock(interpreter);
-		}
-		);
-	}
-
-	//adds a child task to the runtime group using the relative interpreter, executing node_to_execute
-	//if result is specified, it will store the result there, otherwise it will free it
-	template<typename EvaluableNodeRefType>
-		requires (TaskBufferSize == InterpreterConcurrencyManagerTaskBufferSizes::NoStack)
-	void AddTask(EvaluableNode *node_to_execute, EvaluableNodeRefType *result)
-	{
-		size_t task_index = curNumTasksAdded++;
-
-		//must keep InterpreterConcurrencyManagerTaskBufferSizes::NoStack up to date with the
-		// number of params of the following lambda
-		tasks.emplace_back(
-			[this, task_index, node_to_execute, result]
-		{
-			auto rand_seed = RandomStream::CreateOtherStreamViaSeedAndIndex(randSeed, task_index);
-
-			Interpreter interpreter(parentInterpreter->evaluableNodeManager, rand_seed,
-				parentInterpreter->writeListeners, parentInterpreter->printListener,
-				parentInterpreter->interpreterConstraints, parentInterpreter->curEntity, parentInterpreter);
-
-			InitializeReusableLock(interpreter);
-
-			std::vector<EvaluableNode *> opcode_stack(begin(parentInterpreter->opcodeStackNodes),
-				begin(parentInterpreter->opcodeStackNodes) + resultsSaverFirstTaskOffset);
-			std::vector<ConstructionStackEntry> construction_stack(parentInterpreter->constructionStack);
-
-			auto result_ref = interpreter.ExecuteNode(node_to_execute, nullptr, &opcode_stack,
-				&construction_stack, requestedImmediateResultsType, false);
-
-			if(interpreter.DoesConstructionStackHaveExecutionSideEffects())
-				resultsSideEffect = true;
-
-			if(result == nullptr)
-			{
-				parentInterpreter->evaluableNodeManager->FreeNodeTreeIfPossible(result_ref);
-			}
-			else //want result
-			{
-				if(result_ref.unique)
-				{
-					if(result_ref.GetNeedCycleCheck())
-						resultsNeedCycleCheck = true;
-				}
-				else
-				{
-					resultsUnique = false;
-					resultsNeedCycleCheck = true;
-				}
-
-				if(!result_ref.GetIsIdempotent())
-					resultsIdempotent = false;
-
-				*result = result_ref;
-
-				//only save the result if it's not immediate
-				if(!result_ref.IsImmediateValue())
-					resultsSaver.SetStackElement(resultsSaverFirstTaskOffset + task_index, *result);
-			}
 
 			ReleaseReusableLock(interpreter);
 		}

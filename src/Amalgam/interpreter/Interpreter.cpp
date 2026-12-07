@@ -903,16 +903,10 @@ bool Interpreter::InterpretEvaluableNodesConcurrently(EvaluableNode *parent_node
 	if(num_tasks < 2)
 		return false;
 
-	InterpreterConcurrencyManager<InterpreterConcurrencyManagerTaskBufferSizes::NoStack>
-		concurrency_manager(this, num_tasks, nullptr, nullptr, immediate_results);
+	InterpreterConcurrencyManagerConstructionNoStack
+		concurrency_manager(this, nodes, interpreted_nodes, immediate_results);
+	concurrency_manager.ExecuteTasks();
 
-	interpreted_nodes.resize(num_tasks);
-
-	//kick off interpreters
-	for(size_t i = 0; i < num_tasks; i++)
-		concurrency_manager.AddTask<EvaluableNodeReference>(nodes[i], &interpreted_nodes[i]);
-
-	concurrency_manager.CompleteConcurrentExecution();
 	return true;
 }
 

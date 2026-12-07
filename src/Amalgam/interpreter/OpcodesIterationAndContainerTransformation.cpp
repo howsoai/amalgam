@@ -148,7 +148,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_RANGE(EvaluableNode *en, E
 					EvaluableNodeImmediateValueWithType(node_index * range_step_size + range_start),
 					nullptr);
 
-			concurrency_manager.EndConcurrency();
+			concurrency_manager.CompleteConcurrentExecution();
 			return EvaluableNodeReference::Null();
 		}
 	#endif
@@ -187,7 +187,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_RANGE(EvaluableNode *en, E
 				EvaluableNodeImmediateValueWithType(node_index * range_step_size + range_start),
 				nullptr, result_ocn[node_index]);
 
-		concurrency_manager.EndConcurrency();
+		concurrency_manager.CompleteConcurrentExecution();
 
 		concurrency_manager.UpdateResultEvaluableNodePropertiesBasedOnNewChildNodes(result);
 		return result;
@@ -565,7 +565,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MAP(EvaluableNode *en, Eva
 						concurrency_manager.AddTaskWithConstructionStackWithoutResult<EvaluableNode *>(function,
 							EvaluableNodeImmediateValueWithType(static_cast<double>(node_index)), list_ocn[node_index]);
 
-					concurrency_manager.EndConcurrency();
+					concurrency_manager.CompleteConcurrentExecution();
 
 					return EvaluableNodeReference::Null();
 				}
@@ -586,7 +586,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MAP(EvaluableNode *en, Eva
 							EvaluableNodeImmediateValueWithType(static_cast<double>(node_index)),
 							list_ocn[node_index], result_ocn[node_index]);
 
-					concurrency_manager.EndConcurrency();
+					concurrency_manager.CompleteConcurrentExecution();
 
 					concurrency_manager.UpdateResultEvaluableNodePropertiesBasedOnNewChildNodes(result);
 					if(result.unique && !concurrency_manager.HadSideEffects())
@@ -680,7 +680,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MAP(EvaluableNode *en, Eva
 						concurrency_manager.AddTaskWithConstructionStackWithoutResult<EvaluableNode *>(function,
 							EvaluableNodeImmediateValueWithType(list_id), list_node);
 
-					concurrency_manager.EndConcurrency();
+					concurrency_manager.CompleteConcurrentExecution();
 
 					return EvaluableNodeReference::Null();
 				}
@@ -714,7 +714,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MAP(EvaluableNode *en, Eva
 							EvaluableNodeImmediateValueWithType(result_id), list_node, result_node);
 					}
 
-					concurrency_manager.EndConcurrency();
+					concurrency_manager.CompleteConcurrentExecution();
 
 					concurrency_manager.UpdateResultEvaluableNodePropertiesBasedOnNewChildNodes(result);
 					if(result.unique && !concurrency_manager.HadSideEffects())
@@ -1334,7 +1334,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_FILTER(EvaluableNode *en, 
 					EvaluableNodeImmediateValueWithType(static_cast<double>(node_index)),
 					list_ocn[node_index], evaluations[node_index]);
 
-			concurrency_manager.EndConcurrency();
+			concurrency_manager.CompleteConcurrentExecution();
 
 			concurrency_manager.UpdateResultEvaluableNodePropertiesBasedOnNewChildNodes(result_list);
 			had_side_effects = concurrency_manager.HadSideEffects();
@@ -1447,7 +1447,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_FILTER(EvaluableNode *en, 
 			concurrency_manager.AddTaskWithConstructionStackWithResult<EvaluableNodeReference>(function,
 				EvaluableNodeImmediateValueWithType(node_id), node, evaluations[node_index++]);
 
-		concurrency_manager.EndConcurrency();
+		concurrency_manager.CompleteConcurrentExecution();
 
 		concurrency_manager.UpdateResultEvaluableNodePropertiesBasedOnNewChildNodes(result_list);
 		had_side_effects = concurrency_manager.HadSideEffects();
@@ -2012,7 +2012,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_ASSOCIATE(EvaluableNode *e
 				concurrency_manager.AddTaskWithConstructionStackWithResult<EvaluableNodeReference>(ocn[node_index + 1],
 					EvaluableNodeImmediateValueWithType(keys[node_index / 2]), nullptr, results[node_index / 2]);
 
-			concurrency_manager.EndConcurrency();
+			concurrency_manager.CompleteConcurrentExecution();
 
 			concurrency_manager.UpdateResultEvaluableNodePropertiesBasedOnNewChildNodes(new_assoc);
 

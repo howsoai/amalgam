@@ -912,7 +912,7 @@ bool Interpreter::InterpretEvaluableNodesConcurrently(EvaluableNode *parent_node
 	for(size_t i = 0; i < num_tasks; i++)
 		concurrency_manager.AddTask<EvaluableNodeReference>(nodes[i], &interpreted_nodes[i]);
 
-	concurrency_manager.EndConcurrency();
+	concurrency_manager.CompleteConcurrentExecution();
 	return true;
 }
 

@@ -11,53 +11,16 @@ struct InterpreterConcurrencyManagerTaskBufferSizes
 	static constexpr size_t StackWithResults = 7 * sizeof(size_t); //has one parameter the size of two size_t's
 };
 
-//TODO 26394: what other params can be made as part of the main container?  maybe node_to_execute if it is identical for all
-//TODO 26394: move much of InterpreterConcurrencyManager to InterpreterConcurrencyManagerBase, make child classes storing only what is needed instead of templates
+//TODO 26394: specialize each InterpreterConcurrencyManager, make non-templated
 
-//empty base class to be able to compare pointers
+//base class to be able to compare pointers
 class InterpreterConcurrencyManagerBase
-{
-protected:
-	//the parent and children borrow this mutex until the synchronous join
-	Concurrency::SingleMutex scopeStackMutex;
-	Concurrency::SingleMutex *previousScopeStackMutex;
-
-	//interpreter that is running all the concurrent interpreters
-	Interpreter *parentInterpreter;
-
-	//seed to use across the interpreters
-	uint64_t randSeed;
-};
-
-//class to manage the data for concurrent execution by an interpreter
-template<size_t TaskBufferSize>
-class InterpreterConcurrencyManager : public InterpreterConcurrencyManagerBase
 {
 public:
 
-	//constructs the concurrency manager.  Assumes parent_interpreter is NOT null
-	InterpreterConcurrencyManager(Interpreter *parent_interpreter, size_t num_tasks,
-		EvaluableNode *target_origin_node, EvaluableNodeReference *target_node,
-		EvaluableNodeRequestedValueTypes immediate_results = EvaluableNodeRequestedValueTypes::Type::NULL_VALUE)
+	inline InterpreterConcurrencyManagerBase(Interpreter *parent_interpreter)
+		: parentInterpreter(parent_interpreter), resultsSideEffect(false)
 	{
-		targetOriginNode = target_origin_node;
-		targetNode = target_node;
-		requestedImmediateResultsType = immediate_results;
-		resultsUnique = true;
-		resultsUniqueUnreferencedTopNode = true;
-		resultsNeedCycleCheck = false;
-		resultsIdempotent = true;
-		resultsSideEffect = false;
-
-		parentInterpreter = parent_interpreter;
-		curNumTasksAdded = 0;
-		tasks.reserve(num_tasks);
-
-		//create space to store all of these nodes on the stack, but won't copy these over to the other interpreters
-		resultsSaver = parent_interpreter->CreateOpcodeStackStateSaver();
-		resultsSaverFirstTaskOffset = resultsSaver.GetIndexOfFirstElement();
-		resultsSaver.ReserveNodes(num_tasks);
-
 		//since each thread has a copy of the constructionStack, it's possible that more than one of the threads
 		//obtains previous_results, so they must all be marked as not unique
 		parentInterpreter->RemoveUniquenessFromPreviousResultsInConstructionStack();
@@ -96,6 +59,104 @@ public:
 	{
 		Interpreter::reusableReadLock = std::move(interpreter.memoryModificationLock);
 		Interpreter::reusableReadLockConcurrencyManager = this;
+	}
+
+	//returns true if any writes occurred
+	inline bool HadSideEffects()
+	{
+		return resultsSideEffect;
+	}
+
+protected:
+
+	//the parent and children borrow this mutex until the synchronous join
+	Concurrency::SingleMutex scopeStackMutex;
+	Concurrency::SingleMutex *previousScopeStackMutex;
+
+	//interpreter that is running all the concurrent interpreters
+	Interpreter *parentInterpreter;
+
+	//seed to use across the interpreters
+	uint64_t randSeed;
+
+	//if true, indicates there was a side effect
+	std::atomic_bool resultsSideEffect;
+};
+
+//InterpreterConcurrencyManagerBase with templated tasks
+template<size_t TaskBufferSize>
+class InterpreterConcurrencyManagerTasks : public InterpreterConcurrencyManagerBase
+{
+public:
+
+	inline InterpreterConcurrencyManagerTasks(Interpreter *parent_interpreter, size_t num_tasks)
+		: InterpreterConcurrencyManagerBase(parent_interpreter)
+	{
+		tasks.reserve(num_tasks);
+	}
+
+	//ends concurrency from all interpreters and waits for them to finish
+	inline void CompleteConcurrentExecution()
+	{
+		//allow other threads to perform garbage collection
+		parentInterpreter->memoryModificationLock.unlock();
+		Concurrency::RunInterpreterTasks(std::move(tasks),
+			[this]() {
+				if(this == Interpreter::reusableReadLockConcurrencyManager)
+				{
+					if(Interpreter::reusableReadLock.owns_lock())
+						Interpreter::reusableReadLock.unlock();
+					Interpreter::reusableReadLockConcurrencyManager = nullptr;
+				}
+			});
+
+		parentInterpreter->memoryModificationLock.lock();
+
+		//release scope stack mutex
+		parentInterpreter->scopeStackMutex = previousScopeStackMutex;
+
+		//propagate side effects back up
+		if(resultsSideEffect)
+			parentInterpreter->SetSideEffectsFlags();
+	}
+
+protected:
+	//concurrent tasks to be completed
+	std::vector<Concurrency::FixedSizeTask<TaskBufferSize, false>> tasks;
+};
+
+//class to manage the data for concurrent execution by an interpreter
+template<size_t TaskBufferSize>
+class InterpreterConcurrencyManager : public InterpreterConcurrencyManagerTasks<TaskBufferSize>
+{
+public:
+	using InterpreterConcurrencyManagerTasks<TaskBufferSize>::tasks;
+	using InterpreterConcurrencyManagerTasks<TaskBufferSize>::parentInterpreter;
+	using InterpreterConcurrencyManagerTasks<TaskBufferSize>::randSeed;
+	using InterpreterConcurrencyManagerTasks<TaskBufferSize>::resultsSideEffect;
+	using InterpreterConcurrencyManagerTasks<TaskBufferSize>::InitializeReusableLock;
+	using InterpreterConcurrencyManagerTasks<TaskBufferSize>::ReleaseReusableLock;
+
+	//constructs the concurrency manager.  Assumes parent_interpreter is NOT null
+	InterpreterConcurrencyManager(Interpreter *parent_interpreter, size_t num_tasks,
+		EvaluableNode *target_origin_node, EvaluableNodeReference *target_node,
+		EvaluableNodeRequestedValueTypes immediate_results = EvaluableNodeRequestedValueTypes::Type::NULL_VALUE)
+		: InterpreterConcurrencyManagerTasks<TaskBufferSize>(parent_interpreter, num_tasks)
+	{
+		targetOriginNode = target_origin_node;
+		targetNode = target_node;
+		requestedImmediateResultsType = immediate_results;
+		resultsUnique = true;
+		resultsUniqueUnreferencedTopNode = true;
+		resultsNeedCycleCheck = false;
+		resultsIdempotent = true;
+
+		curNumTasksAdded = 0;
+
+		//create space to store all of these nodes on the stack, but won't copy these over to the other interpreters
+		resultsSaver = parent_interpreter->CreateOpcodeStackStateSaver();
+		resultsSaverFirstTaskOffset = resultsSaver.GetIndexOfFirstElement();
+		resultsSaver.ReserveNodes(num_tasks);
 	}
 
 	//Adds a child task to the runtime group that needs a construction stack, using the relative interpreter
@@ -267,31 +328,6 @@ public:
 		);
 	}
 
-	//ends concurrency from all interpreters and waits for them to finish
-	inline void EndConcurrency()
-	{
-		//allow other threads to perform garbage collection
-		parentInterpreter->memoryModificationLock.unlock();
-		Concurrency::RunInterpreterTasks(std::move(tasks),
-			[this]() {
-				if(this == Interpreter::reusableReadLockConcurrencyManager)
-				{
-					if(Interpreter::reusableReadLock.owns_lock())
-						Interpreter::reusableReadLock.unlock();
-					Interpreter::reusableReadLockConcurrencyManager = nullptr;
-				}
-			});
-
-		parentInterpreter->memoryModificationLock.lock();
-
-		//release scope stack mutex
-		parentInterpreter->scopeStackMutex = previousScopeStackMutex;
-
-		//propagate side effects back up
-		if(resultsSideEffect)
-			parentInterpreter->SetSideEffectsFlags();
-	}
-
 	//updates the aggregated result reference's properties based on all of the child nodes
 	inline void UpdateResultEvaluableNodePropertiesBasedOnNewChildNodes(EvaluableNodeReference &new_result)
 	{
@@ -307,16 +343,7 @@ public:
 			new_result.SetIsIdempotent(false);
 	}
 
-	//returns true if any writes occurred
-	inline bool HadSideEffects()
-	{
-		return resultsSideEffect;
-	}
-
 protected:
-
-	//concurrent tasks to be completed
-	std::vector<Concurrency::FixedSizeTask<TaskBufferSize, false>> tasks;
 
 	EvaluableNode *targetOriginNode;
 
@@ -338,9 +365,6 @@ protected:
 
 	//if true, indicates all results are idempotent
 	std::atomic_bool resultsIdempotent;
-
-	//if true, indicates there was a side effect
-	std::atomic_bool resultsSideEffect;
 
 	//offset for the first task in resultsSaver, up to numTasks
 	//uses current location and and counts upward

@@ -211,7 +211,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_LIST_and_UNORDERED_LIST(Ev
 					EvaluableNodeImmediateValueWithType(static_cast<double>(node_index)), nullptr,
 					new_list_ocn[node_index]);
 
-			concurrency_manager.EndConcurrency();
+			concurrency_manager.CompleteConcurrentExecution();
 
 			concurrency_manager.UpdateResultEvaluableNodePropertiesBasedOnNewChildNodes(new_list);
 			return new_list;
@@ -298,7 +298,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_ASSOC(EvaluableNode *en, E
 				concurrency_manager.AddTaskWithConstructionStackWithResult<EvaluableNode *>(cn,
 					EvaluableNodeImmediateValueWithType(cn_id), nullptr, cn);
 
-			concurrency_manager.EndConcurrency();
+			concurrency_manager.CompleteConcurrentExecution();
 
 			concurrency_manager.UpdateResultEvaluableNodePropertiesBasedOnNewChildNodes(new_assoc);
 			return new_assoc;

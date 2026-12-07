@@ -203,8 +203,6 @@ public:
 		resultsNeedCycleCheck = false;
 		resultsIdempotent = true;
 
-		curNumTasksAdded = 0;
-
 		//create space to store all of these nodes on the stack, but won't copy these over to the other interpreters
 		resultsSaver = parent_interpreter->CreateOpcodeStackStateSaver();
 		resultsSaverFirstTaskOffset = resultsSaver.GetIndexOfFirstElement();
@@ -221,10 +219,7 @@ public:
 		EvaluableNode *current_value,
 		EvaluableNodeRefType &result)
 	{
-		size_t task_index = curNumTasksAdded++;
-
-		//must keep InterpreterConcurrencyManagerTaskBufferSizes::StackWithResults up to date with the
-		// number of params of the following lambda
+		size_t task_index = tasks.size();
 		tasks.emplace_back(
 			[this, task_index, node_to_execute, current_index, current_value, &result]
 		{
@@ -314,9 +309,6 @@ protected:
 	//offset for the first task in resultsSaver, up to numTasks
 	//uses current location and and counts upward
 	size_t resultsSaverFirstTaskOffset;
-
-	//number of tasks added so far
-	size_t curNumTasksAdded;
 };
 
 //class to manage the data for concurrent execution by an interpreter that does not need a construction stack

@@ -24,6 +24,9 @@ protected:
 
 	//interpreter that is running all the concurrent interpreters
 	Interpreter *parentInterpreter;
+
+	//seed to use across the interpreters
+	uint64_t randSeed;
 };
 
 //class to manage the data for concurrent execution by an interpreter
@@ -60,7 +63,7 @@ public:
 		parentInterpreter->RemoveUniquenessFromPreviousResultsInConstructionStack();
 
 		//advance random number stream so child tasks have unique random streams
-		parentInterpreter->randomStream.RandUInt32();
+		randSeed = parentInterpreter->randomStream.RandUInt64();
 
 		//need to create a mutex for all interpreters that will be called
 		previousScopeStackMutex = std::exchange(parentInterpreter->scopeStackMutex, &scopeStackMutex);
@@ -113,7 +116,7 @@ public:
 		tasks.emplace_back(
 			[this, task_index, node_to_execute, current_index, current_value, &result]
 		{
-			auto rand_seed = parentInterpreter->randomStream.CreateOtherStreamViaIndex(task_index);
+			auto rand_seed = RandomStream::CreateOtherStreamViaSeedAndIndex(randSeed, task_index);
 
 			Interpreter interpreter(parentInterpreter->evaluableNodeManager, rand_seed,
 				parentInterpreter->writeListeners, parentInterpreter->printListener,
@@ -175,7 +178,7 @@ public:
 		tasks.emplace_back(
 			[this, task_index, node_to_execute, current_index, current_value]
 		{
-			auto rand_seed = parentInterpreter->randomStream.CreateOtherStreamViaIndex(task_index);
+			auto rand_seed = RandomStream::CreateOtherStreamViaSeedAndIndex(randSeed, task_index);
 
 			Interpreter interpreter(parentInterpreter->evaluableNodeManager, rand_seed,
 				parentInterpreter->writeListeners, parentInterpreter->printListener,
@@ -214,7 +217,7 @@ public:
 		tasks.emplace_back(
 			[this, task_index, node_to_execute, result]
 		{
-			auto rand_seed = parentInterpreter->randomStream.CreateOtherStreamViaIndex(task_index);
+			auto rand_seed = RandomStream::CreateOtherStreamViaSeedAndIndex(randSeed, task_index);
 
 			Interpreter interpreter(parentInterpreter->evaluableNodeManager, rand_seed,
 				parentInterpreter->writeListeners, parentInterpreter->printListener,

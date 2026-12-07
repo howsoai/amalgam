@@ -598,10 +598,8 @@ static constexpr std::array<uint64_t, 11> _powers_of_62 = [] {
 
 //encodes high_and low into a base 62 string starting with an underscore
 //this encoding uses only characters that are available across all major file systems and thus do not need escaping
-static std::string EncodeBase62(uint32_t high, uint32_t low)
+static std::string EncodeBase62(uint64_t value)
 {
-	uint64_t combined_value = (static_cast<uint64_t>(high) << 32) | static_cast<uint64_t>(low);
-
 	std::string buffer(12, _base_62_digits[0]);
 	//begin with leading underscore
 	buffer[0] = '_';
@@ -610,10 +608,10 @@ static std::string EncodeBase62(uint32_t high, uint32_t low)
 	for(int i = 10; i >= 0; i--)
 	{
 		uint64_t divisor = _powers_of_62[i];
-		uint64_t digit = combined_value / divisor;
+		uint64_t digit = value / divisor;
 		//skip over leading underscore
 		buffer[1 + (10 - i)] = _base_62_digits[static_cast<std::size_t>(digit)];
-		combined_value -= digit * divisor;
+		value -= digit * divisor;
 	}
 
 	return buffer;
@@ -640,7 +638,7 @@ StringInternPool::StringID Entity::AddContainedEntity(Entity *t, StringInternPoo
 		std::string new_id;
 		for(;;)
 		{
-			new_id = EncodeBase62(randomStream.RandUInt32(), randomStream.RandUInt32());
+			new_id = EncodeBase62(randomStream.RandUInt64());
 
 			t->idStringId = string_intern_pool.CreateStringReference(new_id);
 
@@ -704,7 +702,7 @@ StringInternPool::StringID Entity::AddContainedEntity(Entity *t, std::string id_
 	{
 		for(;;)
 		{
-			id_string = EncodeBase62(randomStream.RandUInt32(), randomStream.RandUInt32());
+			id_string = EncodeBase62(randomStream.RandUInt64());
 
 			t->idStringId = string_intern_pool.CreateStringReference(id_string);
 

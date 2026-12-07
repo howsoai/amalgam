@@ -39,8 +39,8 @@ public:
 	//returns a RandomStream based on this stream's current state and seed_string parameter
 	RandomStream CreateOtherStreamViaString(const std::string &seed_string);
 
-	//returns a new random stream based on this stream's current state and the index parameter
-	RandomStream CreateOtherStreamViaIndex(size_t index) const;
+	//returns a new random stream based on a seed and an index parameter
+	static RandomStream CreateOtherStreamViaSeedAndIndex(uint64_t seed, size_t index);
 
 	//consumes random numbers from the stream to create a new RandomStream
 	RandomStream CreateOtherStreamViaRand();
@@ -54,12 +54,17 @@ public:
 	//returns a value in the range [0.0,1.0) with full mantissa of randomness
 	inline double RandFull()
 	{
-		uint64_t combined = (static_cast<uint64_t>(RandUInt32()) << 32) | static_cast<uint64_t>(RandUInt32());
+		uint64_t combined = RandUInt64();
 		return std::ldexp(static_cast<double>(combined & ((static_cast<uint64_t>(1) << 53) - 1)), -53);
 	}
 
 	//returns a uint32_t random number
 	uint32_t RandUInt32();
+
+	inline uint64_t RandUInt64()
+	{
+		return ((static_cast<uint64_t>(RandUInt32()) << 32) | RandUInt32());
+	}
 
 	inline size_t RandSize(size_t max_size)
 	{
@@ -70,7 +75,7 @@ public:
 			return (RandUInt32() % max_size);
 
 		//else 64-bit
-		size_t r = ((static_cast<size_t>(RandUInt32()) << 32) | RandUInt32());
+		size_t r = RandUInt64();
 		return r % max_size;
 	}
 
@@ -255,8 +260,7 @@ public:
 	__forceinline void SetSeed(RandomStream &stream)
 	{
 		clear();
-		priorityQueue.GetComparator().tieBreakSeed
-			= (static_cast<uint64_t>(stream.RandUInt32()) << 32) | stream.RandUInt32();
+		priorityQueue.GetComparator().tieBreakSeed = stream.RandUInt64();
 	}
 
 	__forceinline void SetIncludeAllThreshold(ComparisonValueType threshold)

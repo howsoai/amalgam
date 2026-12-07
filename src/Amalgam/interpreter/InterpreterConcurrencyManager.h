@@ -193,13 +193,11 @@ public:
 
 	//constructs the concurrency manager.  Assumes parent_interpreter is NOT null
 	InterpreterConcurrencyManagerConstructionStackWithResults(Interpreter *parent_interpreter, size_t num_tasks,
-		EvaluableNode *target_origin_node, EvaluableNodeReference *target_node,
-		EvaluableNodeRequestedValueTypes immediate_results = EvaluableNodeRequestedValueTypes::Type::NULL_VALUE)
+		EvaluableNode *target_origin_node, EvaluableNodeReference *target_node)
 		: InterpreterConcurrencyManagerTasks<taskBufferSizeConstructionStackWithResults>(parent_interpreter, num_tasks)
 	{
 		targetOriginNode = target_origin_node;
 		targetNode = target_node;
-		requestedImmediateResultsType = immediate_results;
 		resultsUnique = true;
 		resultsUniqueUnreferencedTopNode = true;
 		resultsNeedCycleCheck = false;
@@ -297,8 +295,6 @@ protected:
 	EvaluableNode *targetOriginNode;
 
 	EvaluableNodeReference *targetNode;
-
-	EvaluableNodeRequestedValueTypes requestedImmediateResultsType;
 
 	//structure to keep track of the stack to prevent results from being garbage collected
 	EvaluableNodeStackStateSaver resultsSaver;

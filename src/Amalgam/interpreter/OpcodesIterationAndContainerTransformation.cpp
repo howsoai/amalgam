@@ -140,11 +140,10 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_RANGE(EvaluableNode *en, E
 	#ifdef MULTITHREAD_SUPPORT
 		if(en->GetConcurrency() && num_nodes > 1)
 		{
-			InterpreterConcurrencyManager<InterpreterConcurrencyManagerTaskBufferSizes::StackWithoutResults>
-				concurrency_manager(this, num_nodes, nullptr, nullptr);
+			InterpreterConcurrencyManagerConstructionStackWithoutResults concurrency_manager(this, num_nodes, function);
 
 			for(size_t node_index = 0; node_index < num_nodes; node_index++)
-				concurrency_manager.AddTaskWithConstructionStackWithoutResult<EvaluableNode *>(function,
+				concurrency_manager.AddTask(
 					EvaluableNodeImmediateValueWithType(node_index * range_step_size + range_start),
 					nullptr);
 
@@ -558,11 +557,11 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MAP(EvaluableNode *en, Eva
 
 				if(immediate_result.NoValueRequested())
 				{
-					InterpreterConcurrencyManager<InterpreterConcurrencyManagerTaskBufferSizes::StackWithoutResults>
-						concurrency_manager(this, num_nodes, nullptr, nullptr);
+					InterpreterConcurrencyManagerConstructionStackWithoutResults
+						concurrency_manager(this, num_nodes, function);
 
 					for(size_t node_index = 0; node_index < num_nodes; node_index++)
-						concurrency_manager.AddTaskWithConstructionStackWithoutResult<EvaluableNode *>(function,
+						concurrency_manager.AddTask(
 							EvaluableNodeImmediateValueWithType(static_cast<double>(node_index)), list_ocn[node_index]);
 
 					concurrency_manager.CompleteConcurrentExecution();
@@ -673,11 +672,11 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MAP(EvaluableNode *en, Eva
 
 				if(immediate_result.NoValueRequested())
 				{
-					InterpreterConcurrencyManager<InterpreterConcurrencyManagerTaskBufferSizes::StackWithoutResults>
-						concurrency_manager(this, num_nodes, nullptr, nullptr);
+					InterpreterConcurrencyManagerConstructionStackWithoutResults
+						concurrency_manager(this, num_nodes, function);
 
 					for(auto &[list_id, list_node] : list_mcn)
-						concurrency_manager.AddTaskWithConstructionStackWithoutResult<EvaluableNode *>(function,
+						concurrency_manager.AddTask(
 							EvaluableNodeImmediateValueWithType(list_id), list_node);
 
 					concurrency_manager.CompleteConcurrentExecution();

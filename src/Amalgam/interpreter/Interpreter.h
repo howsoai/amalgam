@@ -1166,6 +1166,7 @@ public:
 	friend class InterpreterConcurrencyManagerTasks;
 	template<size_t TaskBufferSize>
 	friend class InterpreterConcurrencyManager;
+	friend class InterpreterConcurrencyManagerConstructionStackWithoutResults;
 	//allow EvaluableNodeManager to access referencing nodes
 	friend class EvaluableNodeManager;
 	//allow SeparableBoxFilterDataStore to interpret

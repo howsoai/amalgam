@@ -903,7 +903,7 @@ bool Interpreter::InterpretEvaluableNodesConcurrently(EvaluableNode *parent_node
 	if(num_tasks < 2)
 		return false;
 
-	InterpreterConcurrencyManagerConstructionNoStack
+	InterpreterConcurrencyManagerNoConstructionStack
 		concurrency_manager(this, nodes, interpreted_nodes, immediate_results);
 	concurrency_manager.ExecuteTasks();
 

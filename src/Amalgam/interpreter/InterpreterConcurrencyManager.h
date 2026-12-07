@@ -4,15 +4,7 @@
 
 #ifdef MULTITHREAD_SUPPORT
 
-struct InterpreterConcurrencyManagerTaskBufferSizes
-{
-	static constexpr size_t NoStack = 4 * sizeof(size_t);
-	static constexpr size_t StackWithResults = 7 * sizeof(size_t); //has one parameter the size of two size_t's
-};
-
-//TODO 26394: specialize each InterpreterConcurrencyManager, make non-templated
-
-//base class to be able to compare pointers
+//base class to be able to compare pointers and store common data and methods
 class InterpreterConcurrencyManagerBase
 {
 public:
@@ -124,7 +116,8 @@ protected:
 	std::vector<Concurrency::FixedSizeTask<TaskBufferSize, false>> tasks;
 };
 
-//class to manage the data for concurrent execution by an interpreter
+//class to manage the data for concurrent execution by an interpreter with a construction stack
+// but without storing the results
 //has one parameter the size of two size_t's
 static constexpr size_t taskBufferSizeConstructionStackWithoutResults = 5 * sizeof(size_t);
 class InterpreterConcurrencyManagerConstructionStackWithoutResults
@@ -145,7 +138,7 @@ public:
 			parent_interpreter, num_tasks), function(_function)
 	{ }
 
-	//like the previous definition of AddTaskWithConstructionStackWithResult,
+	//like the previous definition of AddTask,
 	//but without keeping results or building a target
 	void AddTask(EvaluableNodeImmediateValueWithType current_index, EvaluableNode *current_value)
 	{
@@ -184,108 +177,25 @@ protected:
 	EvaluableNode *function;
 };
 
-//class to manage the data for concurrent execution by an interpreter
+//class to manage the data for concurrent execution by an interpreter with a construction stack
 //has one parameter the size of two size_t's
-static constexpr size_t taskBufferSizeConstructionNoStack = 2 * sizeof(size_t);
-class InterpreterConcurrencyManagerConstructionNoStack
-	: public InterpreterConcurrencyManagerTasks<taskBufferSizeConstructionStackWithoutResults>
+static constexpr size_t taskBufferSizeConstructionStackWithResults = 7 * sizeof(size_t);
+class InterpreterConcurrencyManagerConstructionStackWithResults
+	: public InterpreterConcurrencyManagerTasks<taskBufferSizeConstructionStackWithResults>
 {
 public:
-	using InterpreterConcurrencyManagerTasks<taskBufferSizeConstructionStackWithoutResults>::tasks;
-	using InterpreterConcurrencyManagerTasks<taskBufferSizeConstructionStackWithoutResults>::parentInterpreter;
-	using InterpreterConcurrencyManagerTasks<taskBufferSizeConstructionStackWithoutResults>::randSeed;
-	using InterpreterConcurrencyManagerTasks<taskBufferSizeConstructionStackWithoutResults>::resultsSideEffect;
-	using InterpreterConcurrencyManagerTasks<taskBufferSizeConstructionStackWithoutResults>::InitializeReusableLock;
-	using InterpreterConcurrencyManagerTasks<taskBufferSizeConstructionStackWithoutResults>::ReleaseReusableLock;
+	using InterpreterConcurrencyManagerTasks<taskBufferSizeConstructionStackWithResults>::tasks;
+	using InterpreterConcurrencyManagerTasks<taskBufferSizeConstructionStackWithResults>::parentInterpreter;
+	using InterpreterConcurrencyManagerTasks<taskBufferSizeConstructionStackWithResults>::randSeed;
+	using InterpreterConcurrencyManagerTasks<taskBufferSizeConstructionStackWithResults>::resultsSideEffect;
+	using InterpreterConcurrencyManagerTasks<taskBufferSizeConstructionStackWithResults>::InitializeReusableLock;
+	using InterpreterConcurrencyManagerTasks<taskBufferSizeConstructionStackWithResults>::ReleaseReusableLock;
 
 	//constructs the concurrency manager.  Assumes parent_interpreter is NOT null
-	InterpreterConcurrencyManagerConstructionNoStack(Interpreter *parent_interpreter,
-		EvaluableNode::OrderedType &_nodes, std::vector<EvaluableNodeReference> &_results,
-		EvaluableNodeRequestedValueTypes immediate_results)
-		: InterpreterConcurrencyManagerTasks<taskBufferSizeConstructionStackWithoutResults>(
-			parent_interpreter, _nodes.size()),
-		nodes(_nodes), results(_results), requestedImmediateResultsType(immediate_results)
-	{
-		//create space to store all of these nodes on the stack, but won't copy these over to the other interpreters
-		resultsSaver = parent_interpreter->CreateOpcodeStackStateSaver();
-		resultsSaverFirstTaskOffset = resultsSaver.GetIndexOfFirstElement();
-		resultsSaver.ReserveNodes(nodes.size());
-	}
-
-	void ExecuteTasks()
-	{
-		results.resize(nodes.size());
-		for(size_t task_index = 0; task_index < nodes.size(); task_index++)
-		{
-			tasks.emplace_back(
-				[this, task_index]
-			{
-				auto rand_seed = RandomStream::CreateOtherStreamViaSeedAndIndex(randSeed, task_index);
-
-				Interpreter interpreter(parentInterpreter->evaluableNodeManager, rand_seed,
-					parentInterpreter->writeListeners, parentInterpreter->printListener,
-					parentInterpreter->interpreterConstraints, parentInterpreter->curEntity, parentInterpreter);
-
-				InitializeReusableLock(interpreter);
-
-				std::vector<EvaluableNode *> opcode_stack(begin(parentInterpreter->opcodeStackNodes),
-					begin(parentInterpreter->opcodeStackNodes) + resultsSaverFirstTaskOffset);
-
-				std::vector<ConstructionStackEntry> construction_stack(parentInterpreter->constructionStack);
-
-				EvaluableNodeReference &result_ref = results[task_index];
-
-				result_ref = interpreter.ExecuteNode(nodes[task_index], nullptr, &opcode_stack,
-					&construction_stack, requestedImmediateResultsType, false);
-
-				if(interpreter.DoesConstructionStackHaveExecutionSideEffects())
-					resultsSideEffect = true;
-
-				results[task_index] = result_ref;
-
-				//only save the result if it's not immediate
-				if(!result_ref.IsImmediateValue())
-					resultsSaver.SetStackElement(resultsSaverFirstTaskOffset + task_index, results[task_index]);
-
-				ReleaseReusableLock(interpreter);
-			}
-			);
-		}
-
-		CompleteConcurrentExecution();
-	}
-
-protected:
-
-	EvaluableNode::OrderedType &nodes;
-	std::vector<EvaluableNodeReference> &results;
-	EvaluableNodeRequestedValueTypes requestedImmediateResultsType;
-
-	//structure to keep track of the stack to prevent results from being garbage collected
-	EvaluableNodeStackStateSaver resultsSaver;
-
-	//offset for the first task in resultsSaver, up to numTasks
-	//uses current location and and counts upward
-	size_t resultsSaverFirstTaskOffset;
-};
-
-//class to manage the data for concurrent execution by an interpreter
-template<size_t TaskBufferSize>
-class InterpreterConcurrencyManager : public InterpreterConcurrencyManagerTasks<TaskBufferSize>
-{
-public:
-	using InterpreterConcurrencyManagerTasks<TaskBufferSize>::tasks;
-	using InterpreterConcurrencyManagerTasks<TaskBufferSize>::parentInterpreter;
-	using InterpreterConcurrencyManagerTasks<TaskBufferSize>::randSeed;
-	using InterpreterConcurrencyManagerTasks<TaskBufferSize>::resultsSideEffect;
-	using InterpreterConcurrencyManagerTasks<TaskBufferSize>::InitializeReusableLock;
-	using InterpreterConcurrencyManagerTasks<TaskBufferSize>::ReleaseReusableLock;
-
-	//constructs the concurrency manager.  Assumes parent_interpreter is NOT null
-	InterpreterConcurrencyManager(Interpreter *parent_interpreter, size_t num_tasks,
+	InterpreterConcurrencyManagerConstructionStackWithResults(Interpreter *parent_interpreter, size_t num_tasks,
 		EvaluableNode *target_origin_node, EvaluableNodeReference *target_node,
 		EvaluableNodeRequestedValueTypes immediate_results = EvaluableNodeRequestedValueTypes::Type::NULL_VALUE)
-		: InterpreterConcurrencyManagerTasks<TaskBufferSize>(parent_interpreter, num_tasks)
+		: InterpreterConcurrencyManagerTasks<taskBufferSizeConstructionStackWithResults>(parent_interpreter, num_tasks)
 	{
 		targetOriginNode = target_origin_node;
 		targetNode = target_node;
@@ -308,8 +218,7 @@ public:
 	// will allocate an appropriate node matching the type of current_index
 	//result is set to the result of the task
 	template<typename EvaluableNodeRefType>
-		requires (TaskBufferSize == InterpreterConcurrencyManagerTaskBufferSizes::StackWithResults)
-	void AddTaskWithConstructionStackWithResult(EvaluableNode *node_to_execute,
+	void AddTask(EvaluableNode *node_to_execute,
 		EvaluableNodeImmediateValueWithType current_index,
 		EvaluableNode *current_value,
 		EvaluableNodeRefType &result)
@@ -413,4 +322,91 @@ protected:
 	//number of tasks added so far
 	size_t curNumTasksAdded;
 };
+
+//class to manage the data for concurrent execution by an interpreter that does not need a construction stack
+//has one parameter the size of two size_t's
+static constexpr size_t taskBufferSizeNoConstructionStack = 2 * sizeof(size_t);
+class InterpreterConcurrencyManagerNoConstructionStack
+	: public InterpreterConcurrencyManagerTasks<taskBufferSizeNoConstructionStack>
+{
+public:
+	using InterpreterConcurrencyManagerTasks<taskBufferSizeNoConstructionStack>::tasks;
+	using InterpreterConcurrencyManagerTasks<taskBufferSizeNoConstructionStack>::parentInterpreter;
+	using InterpreterConcurrencyManagerTasks<taskBufferSizeNoConstructionStack>::randSeed;
+	using InterpreterConcurrencyManagerTasks<taskBufferSizeNoConstructionStack>::resultsSideEffect;
+	using InterpreterConcurrencyManagerTasks<taskBufferSizeNoConstructionStack>::InitializeReusableLock;
+	using InterpreterConcurrencyManagerTasks<taskBufferSizeNoConstructionStack>::ReleaseReusableLock;
+
+	//constructs the concurrency manager.  Assumes parent_interpreter is NOT null
+	InterpreterConcurrencyManagerNoConstructionStack(Interpreter *parent_interpreter,
+		EvaluableNode::OrderedType &_nodes, std::vector<EvaluableNodeReference> &_results,
+		EvaluableNodeRequestedValueTypes immediate_results)
+		: InterpreterConcurrencyManagerTasks<taskBufferSizeNoConstructionStack>(
+			parent_interpreter, _nodes.size()),
+		nodes(_nodes), results(_results), requestedImmediateResultsType(immediate_results)
+	{
+		//create space to store all of these nodes on the stack, but won't copy these over to the other interpreters
+		resultsSaver = parent_interpreter->CreateOpcodeStackStateSaver();
+		resultsSaverFirstTaskOffset = resultsSaver.GetIndexOfFirstElement();
+		resultsSaver.ReserveNodes(nodes.size());
+	}
+
+	//executes all of the tasks in the manager
+	void ExecuteTasks()
+	{
+		results.resize(nodes.size());
+		for(size_t task_index = 0; task_index < nodes.size(); task_index++)
+		{
+			tasks.emplace_back(
+				[this, task_index]
+			{
+				auto rand_seed = RandomStream::CreateOtherStreamViaSeedAndIndex(randSeed, task_index);
+
+				Interpreter interpreter(parentInterpreter->evaluableNodeManager, rand_seed,
+					parentInterpreter->writeListeners, parentInterpreter->printListener,
+					parentInterpreter->interpreterConstraints, parentInterpreter->curEntity, parentInterpreter);
+
+				InitializeReusableLock(interpreter);
+
+				std::vector<EvaluableNode *> opcode_stack(begin(parentInterpreter->opcodeStackNodes),
+					begin(parentInterpreter->opcodeStackNodes) + resultsSaverFirstTaskOffset);
+
+				std::vector<ConstructionStackEntry> construction_stack(parentInterpreter->constructionStack);
+
+				EvaluableNodeReference &result_ref = results[task_index];
+
+				result_ref = interpreter.ExecuteNode(nodes[task_index], nullptr, &opcode_stack,
+					&construction_stack, requestedImmediateResultsType, false);
+
+				if(interpreter.DoesConstructionStackHaveExecutionSideEffects())
+					resultsSideEffect = true;
+
+				results[task_index] = result_ref;
+
+				//only save the result if it's not immediate
+				if(!result_ref.IsImmediateValue())
+					resultsSaver.SetStackElement(resultsSaverFirstTaskOffset + task_index, results[task_index]);
+
+				ReleaseReusableLock(interpreter);
+			}
+			);
+		}
+
+		CompleteConcurrentExecution();
+	}
+
+protected:
+
+	EvaluableNode::OrderedType &nodes;
+	std::vector<EvaluableNodeReference> &results;
+	EvaluableNodeRequestedValueTypes requestedImmediateResultsType;
+
+	//structure to keep track of the stack to prevent results from being garbage collected
+	EvaluableNodeStackStateSaver resultsSaver;
+
+	//offset for the first task in resultsSaver, up to numTasks
+	//uses current location and and counts upward
+	size_t resultsSaverFirstTaskOffset;
+};
+
 #endif

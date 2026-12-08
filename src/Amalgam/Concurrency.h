@@ -264,7 +264,7 @@ namespace Concurrency
 	//manager of execution based on Taskflow
 	struct ConcurrentExecutor
 	{
-		explicit ConcurrentExecutor(size_t count)
+		inline explicit ConcurrentExecutor(size_t count)
 			: numThreads(count),
 			interpreter(count, std::make_shared<WorkerContext>(this, false)),
 			system(count, std::make_shared<WorkerContext>(this, true))

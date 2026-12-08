@@ -120,7 +120,7 @@ public:
 
 		//gets a pointer to the next available node from the local allocation buffer
 		//nullptr if it cannot
-		inline EvaluableNode *AllocNodeIfAvailable(EvaluableNodeManager *cur_enm)
+		__forceinline EvaluableNode *AllocNodeIfAvailable(EvaluableNodeManager *cur_enm)
 		{
 			if(cur_enm == lastEvaluableNodeManager && !buffer.empty())
 			{
@@ -139,7 +139,7 @@ public:
 		//adds a node to the local allocation buffer
 		//if this is accessed by a different EvaluableNode manager than the last time it was called on this thread,
 		// it will clear the buffer before adding the node
-		inline void AddNodeForReallocation(EvaluableNode *en, EvaluableNodeManager *cur_enm)
+		__forceinline void AddNodeForReallocation(EvaluableNode *en, EvaluableNodeManager *cur_enm)
 		{
 			if(cur_enm != lastEvaluableNodeManager)
 			{

@@ -347,9 +347,6 @@ void Interpreter::SetSideEffectFlagsAndAccumulatePerformanceCounters(EvaluableNo
 
 EvaluableNodeReference Interpreter::InterpretNode(EvaluableNode *en, EvaluableNodeRequestedValueTypes immediate_result)
 {
-	if(EvaluableNode::IsNull(en)) [[unlikely]]
-		return EvaluableNodeReference::Null();
-
 	//reference this node before we collect garbage
 	//CreateOpcodeStackStateSaver is a bit expensive for this frequently called function
 	//especially because only one node is kept
@@ -366,7 +363,7 @@ EvaluableNodeReference Interpreter::InterpretNode(EvaluableNode *en, EvaluableNo
 #endif
 
 	//get corresponding opcode taking into account resource constraints
-	EvaluableNodeType ent = en->GetType();
+	EvaluableNodeType ent = (en != nullptr ? en->GetType() : ENT_NULL);
 	if(AreExecutionResourcesExhausted(true)) [[unlikely]]
 		ent = ENT_NULL;
 

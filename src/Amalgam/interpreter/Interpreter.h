@@ -1161,8 +1161,12 @@ public:
 	EvaluableNodeReference InterpretNode_PROFILE(EvaluableNode *en, EvaluableNodeRequestedValueTypes immediate_result);
 
 	//allow the concurrency manager access to the necessary attributes
+	friend class InterpreterConcurrencyManagerBase;
 	template<size_t TaskBufferSize>
-	friend class InterpreterConcurrencyManager;
+	friend class InterpreterConcurrencyManagerTasks;
+	friend class InterpreterConcurrencyManagerConstructionStackWithoutResults;
+	friend class InterpreterConcurrencyManagerNoConstructionStack;
+	friend class InterpreterConcurrencyManagerConstructionStackWithResults;
 	//allow EvaluableNodeManager to access referencing nodes
 	friend class EvaluableNodeManager;
 	//allow SeparableBoxFilterDataStore to interpret

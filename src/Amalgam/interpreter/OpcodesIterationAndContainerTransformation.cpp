@@ -140,15 +140,14 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_RANGE(EvaluableNode *en, E
 	#ifdef MULTITHREAD_SUPPORT
 		if(en->GetConcurrency() && num_nodes > 1)
 		{
-			InterpreterConcurrencyManager<InterpreterConcurrencyManagerTaskBufferSizes::StackWithoutResults>
-				concurrency_manager(this, num_nodes, nullptr, nullptr);
+			InterpreterConcurrencyManagerConstructionStackWithoutResults concurrency_manager(this, num_nodes, function);
 
 			for(size_t node_index = 0; node_index < num_nodes; node_index++)
-				concurrency_manager.AddTaskWithConstructionStackWithoutResult<EvaluableNode *>(function,
+				concurrency_manager.AddTask(
 					EvaluableNodeImmediateValueWithType(node_index * range_step_size + range_start),
 					nullptr);
 
-			concurrency_manager.EndConcurrency();
+			concurrency_manager.CompleteConcurrentExecution();
 			return EvaluableNodeReference::Null();
 		}
 	#endif
@@ -179,15 +178,15 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_RANGE(EvaluableNode *en, E
 		//set as needing cycle check; concurrency_manager will clear it if it is not needed when finished
 		result->SetNeedCycleCheck(true);
 
-		InterpreterConcurrencyManager<InterpreterConcurrencyManagerTaskBufferSizes::StackWithResults>
+		InterpreterConcurrencyManagerConstructionStackWithResults
 			concurrency_manager(this, num_nodes, nullptr, &result);
 
 		for(size_t node_index = 0; node_index < num_nodes; node_index++)
-			concurrency_manager.AddTaskWithConstructionStackWithResult<EvaluableNode *>(function,
+			concurrency_manager.AddTask<EvaluableNode *>(function,
 				EvaluableNodeImmediateValueWithType(node_index * range_step_size + range_start),
 				nullptr, result_ocn[node_index]);
 
-		concurrency_manager.EndConcurrency();
+		concurrency_manager.CompleteConcurrentExecution();
 
 		concurrency_manager.UpdateResultEvaluableNodePropertiesBasedOnNewChildNodes(result);
 		return result;
@@ -558,20 +557,20 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MAP(EvaluableNode *en, Eva
 
 				if(immediate_result.NoValueRequested())
 				{
-					InterpreterConcurrencyManager<InterpreterConcurrencyManagerTaskBufferSizes::StackWithoutResults>
-						concurrency_manager(this, num_nodes, nullptr, nullptr);
+					InterpreterConcurrencyManagerConstructionStackWithoutResults
+						concurrency_manager(this, num_nodes, function);
 
 					for(size_t node_index = 0; node_index < num_nodes; node_index++)
-						concurrency_manager.AddTaskWithConstructionStackWithoutResult<EvaluableNode *>(function,
+						concurrency_manager.AddTask(
 							EvaluableNodeImmediateValueWithType(static_cast<double>(node_index)), list_ocn[node_index]);
 
-					concurrency_manager.EndConcurrency();
+					concurrency_manager.CompleteConcurrentExecution();
 
 					return EvaluableNodeReference::Null();
 				}
 				else //not immediate
 				{
-					InterpreterConcurrencyManager<InterpreterConcurrencyManagerTaskBufferSizes::StackWithResults> concurrency_manager(this, num_nodes, list, &result);
+					InterpreterConcurrencyManagerConstructionStackWithResults concurrency_manager(this, num_nodes, list, &result);
 
 					//create result_list as a copy of the current list, but without child nodes
 					result = EvaluableNodeReference(evaluableNodeManager->AllocNode(list->GetType()), true);
@@ -582,11 +581,11 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MAP(EvaluableNode *en, Eva
 					node_stack.PushEvaluableNode(result);
 
 					for(size_t node_index = 0; node_index < num_nodes; node_index++)
-						concurrency_manager.AddTaskWithConstructionStackWithResult<EvaluableNode *>(function,
+						concurrency_manager.AddTask<EvaluableNode *>(function,
 							EvaluableNodeImmediateValueWithType(static_cast<double>(node_index)),
 							list_ocn[node_index], result_ocn[node_index]);
 
-					concurrency_manager.EndConcurrency();
+					concurrency_manager.CompleteConcurrentExecution();
 
 					concurrency_manager.UpdateResultEvaluableNodePropertiesBasedOnNewChildNodes(result);
 					if(result.unique && !concurrency_manager.HadSideEffects())
@@ -673,20 +672,20 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MAP(EvaluableNode *en, Eva
 
 				if(immediate_result.NoValueRequested())
 				{
-					InterpreterConcurrencyManager<InterpreterConcurrencyManagerTaskBufferSizes::StackWithoutResults>
-						concurrency_manager(this, num_nodes, nullptr, nullptr);
+					InterpreterConcurrencyManagerConstructionStackWithoutResults
+						concurrency_manager(this, num_nodes, function);
 
 					for(auto &[list_id, list_node] : list_mcn)
-						concurrency_manager.AddTaskWithConstructionStackWithoutResult<EvaluableNode *>(function,
+						concurrency_manager.AddTask(
 							EvaluableNodeImmediateValueWithType(list_id), list_node);
 
-					concurrency_manager.EndConcurrency();
+					concurrency_manager.CompleteConcurrentExecution();
 
 					return EvaluableNodeReference::Null();
 				}
 				else //not immediate
 				{
-					InterpreterConcurrencyManager<InterpreterConcurrencyManagerTaskBufferSizes::StackWithResults>
+					InterpreterConcurrencyManagerConstructionStackWithResults
 						concurrency_manager(this, num_nodes, list, &result);
 
 					//create result_list as a copy of the current list, but without child nodes
@@ -710,11 +709,11 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MAP(EvaluableNode *en, Eva
 						if(list_node_entry != end(list_mcn))
 							list_node = list_node_entry->second;
 
-						concurrency_manager.AddTaskWithConstructionStackWithResult<EvaluableNode *>(function,
+						concurrency_manager.AddTask<EvaluableNode *>(function,
 							EvaluableNodeImmediateValueWithType(result_id), list_node, result_node);
 					}
 
-					concurrency_manager.EndConcurrency();
+					concurrency_manager.CompleteConcurrentExecution();
 
 					concurrency_manager.UpdateResultEvaluableNodePropertiesBasedOnNewChildNodes(result);
 					if(result.unique && !concurrency_manager.HadSideEffects())
@@ -1326,15 +1325,15 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_FILTER(EvaluableNode *en, 
 
 			std::vector<EvaluableNodeReference> evaluations(num_nodes);
 
-			InterpreterConcurrencyManager<InterpreterConcurrencyManagerTaskBufferSizes::StackWithResults>
+			InterpreterConcurrencyManagerConstructionStackWithResults
 				concurrency_manager(this, num_nodes, list, &result_list);
 
 			for(size_t node_index = 0; node_index < num_nodes; node_index++)
-				concurrency_manager.AddTaskWithConstructionStackWithResult<EvaluableNodeReference>(function,
+				concurrency_manager.AddTask<EvaluableNodeReference>(function,
 					EvaluableNodeImmediateValueWithType(static_cast<double>(node_index)),
 					list_ocn[node_index], evaluations[node_index]);
 
-			concurrency_manager.EndConcurrency();
+			concurrency_manager.CompleteConcurrentExecution();
 
 			concurrency_manager.UpdateResultEvaluableNodePropertiesBasedOnNewChildNodes(result_list);
 			had_side_effects = concurrency_manager.HadSideEffects();
@@ -1438,16 +1437,16 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_FILTER(EvaluableNode *en, 
 
 		std::vector<EvaluableNodeReference> evaluations(num_nodes);
 
-		InterpreterConcurrencyManager<InterpreterConcurrencyManagerTaskBufferSizes::StackWithResults>
+		InterpreterConcurrencyManagerConstructionStackWithResults
 			concurrency_manager(this, num_nodes, list, &result_list);
 
 		//kick off interpreters
 		size_t node_index = 0;
 		for(auto &[node_id, node] : list_mcn)
-			concurrency_manager.AddTaskWithConstructionStackWithResult<EvaluableNodeReference>(function,
+			concurrency_manager.AddTask<EvaluableNodeReference>(function,
 				EvaluableNodeImmediateValueWithType(node_id), node, evaluations[node_index++]);
 
-		concurrency_manager.EndConcurrency();
+		concurrency_manager.CompleteConcurrentExecution();
 
 		concurrency_manager.UpdateResultEvaluableNodePropertiesBasedOnNewChildNodes(result_list);
 		had_side_effects = concurrency_manager.HadSideEffects();
@@ -2004,15 +2003,15 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_ASSOCIATE(EvaluableNode *e
 
 			std::vector<EvaluableNodeReference> results(num_nodes / 2);
 
-			InterpreterConcurrencyManager<InterpreterConcurrencyManagerTaskBufferSizes::StackWithResults>
+			InterpreterConcurrencyManagerConstructionStackWithResults
 				concurrency_manager(this, num_nodes / 2, en, &new_assoc);
 
 			//kick off interpreters
 			for(size_t node_index = 0; node_index + 1 < num_nodes; node_index += 2)
-				concurrency_manager.AddTaskWithConstructionStackWithResult<EvaluableNodeReference>(ocn[node_index + 1],
+				concurrency_manager.AddTask<EvaluableNodeReference>(ocn[node_index + 1],
 					EvaluableNodeImmediateValueWithType(keys[node_index / 2]), nullptr, results[node_index / 2]);
 
-			concurrency_manager.EndConcurrency();
+			concurrency_manager.CompleteConcurrentExecution();
 
 			concurrency_manager.UpdateResultEvaluableNodePropertiesBasedOnNewChildNodes(new_assoc);
 

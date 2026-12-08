@@ -121,11 +121,27 @@ RandomStream RandomStream::CreateOtherStreamViaString(const std::string &seed_st
 	return new_stream;
 }
 
+RandomStream RandomStream::CreateOtherStreamViaSeedAndIndex(uint64_t seed, size_t index)
+{
+	RandomStream new_stream;
+
+	//use the current state as the starting point
+	new_stream.state = seed;
+
+	//use the index as the stream ID / increment
+	//PCG requires the increment to be odd for full period
+	new_stream.increment = (static_cast<uint64_t>(index) << 1) | 1;
+
+	new_stream.BurnIn();
+
+	return new_stream;
+}
+
 RandomStream RandomStream::CreateOtherStreamViaRand()
 {
 	RandomStream new_stream;
-	new_stream.state = ((static_cast<uint64_t>(RandUInt32()) << 32) | RandUInt32());
-	new_stream.increment = ((static_cast<uint64_t>(RandUInt32()) << 32) | RandUInt32());
+	new_stream.state = RandUInt64();
+	new_stream.increment = RandUInt64();
 	new_stream.BurnIn();
 
 	return new_stream;
@@ -135,7 +151,7 @@ uint32_t RandomStream::RandUInt32()
 {
 	//perform PCG random number generation
 	//based on this: www.pcg-random.org/download.html
-	uint64_t multiplier_64 = 6364136223846793005ULL;
+	static constexpr uint64_t multiplier_64 = 6364136223846793005ULL;
 	uint64_t old_value = state;
 	state = old_value * multiplier_64 + (increment | 1);
 
@@ -143,7 +159,7 @@ uint32_t RandomStream::RandUInt32()
 	uint32_t hi = static_cast<uint32_t>(state >> 32);
 	uint32_t lo = static_cast<uint32_t>(state | 1);
 	hi ^= hi >> 16;
-	uint32_t multiplier_32 = 747796405U;
+	static constexpr uint32_t multiplier_32 = 747796405U;
 	hi *= multiplier_32;
 	hi ^= hi >> 24;
 	hi *= lo;

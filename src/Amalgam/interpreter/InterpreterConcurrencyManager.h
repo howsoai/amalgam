@@ -205,7 +205,6 @@ public:
 
 		//create space to store all of these nodes on the stack, but won't copy these over to the other interpreters
 		resultsSaver = parent_interpreter->CreateOpcodeStackStateSaver();
-		resultsSaverFirstTaskOffset = resultsSaver.GetIndexOfFirstElement();
 		resultsSaver.ReserveNodes(num_tasks);
 	}
 
@@ -236,7 +235,7 @@ public:
 			construction_stack.emplace_back(targetOriginNode, targetNode, current_index, current_value, EvaluableNodeReference::Null());
 
 			std::vector<EvaluableNode *> opcode_stack(begin(parentInterpreter->opcodeStackNodes),
-				begin(parentInterpreter->opcodeStackNodes) + resultsSaverFirstTaskOffset);
+				begin(parentInterpreter->opcodeStackNodes) + resultsSaver.GetIndexOfFirstElement());
 
 			auto result_ref = interpreter.ExecuteNode(node_to_execute,
 				nullptr, &opcode_stack, &construction_stack, EvaluableNodeRequestedValueTypes::Type::EVALUABLE_NODE, false);
@@ -263,7 +262,7 @@ public:
 				resultsIdempotent = false;
 
 			result = result_ref;
-			resultsSaver.SetStackElement(resultsSaverFirstTaskOffset + task_index, result);
+			resultsSaver.SetStackElement(resultsSaver.GetIndexOfFirstElement() + task_index, result);
 
 			ReleaseReusableLock(interpreter);
 		}
@@ -305,10 +304,6 @@ protected:
 
 	//if true, indicates all results are idempotent
 	std::atomic_bool resultsIdempotent;
-
-	//offset for the first task in resultsSaver, up to numTasks
-	//uses current location and and counts upward
-	size_t resultsSaverFirstTaskOffset;
 };
 
 //class to manage the data for concurrent execution by an interpreter that does not need a construction stack
@@ -335,7 +330,6 @@ public:
 	{
 		//create space to store all of these nodes on the stack, but won't copy these over to the other interpreters
 		resultsSaver = parent_interpreter->CreateOpcodeStackStateSaver();
-		resultsSaverFirstTaskOffset = resultsSaver.GetIndexOfFirstElement();
 		resultsSaver.ReserveNodes(nodes.size());
 	}
 
@@ -357,7 +351,7 @@ public:
 				InitializeReusableLock(interpreter);
 
 				std::vector<EvaluableNode *> opcode_stack(begin(parentInterpreter->opcodeStackNodes),
-					begin(parentInterpreter->opcodeStackNodes) + resultsSaverFirstTaskOffset);
+					begin(parentInterpreter->opcodeStackNodes) + resultsSaver.GetIndexOfFirstElement());
 
 				std::vector<ConstructionStackEntry> construction_stack(parentInterpreter->constructionStack);
 
@@ -373,7 +367,7 @@ public:
 
 				//only save the result if it's not immediate
 				if(!result_ref.IsImmediateValue())
-					resultsSaver.SetStackElement(resultsSaverFirstTaskOffset + task_index, results[task_index]);
+					resultsSaver.SetStackElement(resultsSaver.GetIndexOfFirstElement() + task_index, results[task_index]);
 
 				ReleaseReusableLock(interpreter);
 			}
@@ -391,10 +385,6 @@ protected:
 
 	//structure to keep track of the stack to prevent results from being garbage collected
 	EvaluableNodeStackStateSaver resultsSaver;
-
-	//offset for the first task in resultsSaver, up to numTasks
-	//uses current location and and counts upward
-	size_t resultsSaverFirstTaskOffset;
 };
 
 #endif

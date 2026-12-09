@@ -213,7 +213,7 @@ public:
 #endif
 	)
 	{
-		if(!on_self && IsLabelPrivate(label_sid))
+		if(!on_self && IsLabelPrivate(label_sid)) [[unlikely]]
 			return EvaluableNodeReference::Null();
 
 		EvaluableNode *node_to_execute = nullptr;

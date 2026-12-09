@@ -558,7 +558,7 @@ namespace EntityQueryBuilder
 		auto &ocn = condition_node->GetOrderedChildNodesReference();
 
 		//need to at least have position, otherwise not valid query
-		if(ocn.size() <= POSITION_OR_ENTITIES_OR_MIN_CLUSTER_WEIGHT)
+		if(ocn.size() <= POSITION_OR_ENTITIES_OR_MIN_CLUSTER_WEIGHT) [[unlikely]]
 		{
 			query.queryType = ENT_NULL;
 			return;
@@ -941,9 +941,9 @@ namespace EntityQueryBuilder
 		case ENT_QUERY_SELECT:
 		{
 			auto &selection = query.select;
-			selection.count = ocn.size() > 0 ? static_cast<size_t>(EvaluableNode::ToNumber(ocn[0], 1)) : 0;
-			selection.hasStartOffset = ocn.size() > 1;
-			selection.startOffset = selection.hasStartOffset ? static_cast<size_t>(EvaluableNode::ToNumber(ocn[1], 1)) : 0;
+			selection.count = ocn.size() > 0 ? static_cast<size_t>(EvaluableNode::ToNumber(ocn[0], 1)) : 1;
+			selection.hasStartOffset = ocn.size() > 1 && !EvaluableNode::IsNull(ocn[1]);
+			selection.startOffset = selection.hasStartOffset ? static_cast<size_t>(EvaluableNode::ToNumber(ocn[1], 0)) : 0;
 			query.hasRandomStream = ocn.size() > 2 && !EvaluableNode::IsNull(ocn[2]);
 			query.randomStream = query.hasRandomStream ? RandomStream(EvaluableNode::ToString(ocn[2]))
 				: calling_interpreter->randomStream.CreateOtherStreamViaRand();

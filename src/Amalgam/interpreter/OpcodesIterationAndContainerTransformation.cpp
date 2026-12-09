@@ -97,7 +97,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_RANGE(EvaluableNode *en, E
 	if(num_params > 2)
 	{
 		range_step_size = InterpretNodeIntoNumberValue(ocn[index_of_start + 2]);
-		if(FastIsNaN(range_step_size))
+		if(FastIsNaN(range_step_size)) [[unlikely]]
 			return EvaluableNodeReference::Null();
 
 		//if not a good size, return empty list
@@ -208,7 +208,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_RANGE(EvaluableNode *en, E
 					//pass index of list to be mapped -- leave value at nullptr
 					SetTopCurrentIndexInConstructionStack(i * range_step_size + range_start);
 
-					if(!operation.template Step<true>(*this, function, acc))
+					if(!operation.template Step<true>(*this, function, acc)) [[unlikely]]
 						return EvaluableNodeReference::Null();
 				}
 
@@ -613,7 +613,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MAP(EvaluableNode *en, Eva
 							SetTopCurrentIndexInConstructionStack(static_cast<double>(i));
 							SetTopCurrentValueInConstructionStack(list_ocn[i]);
 
-							if(!operation.template Step<true>(*this, function, acc))
+							if(!operation.template Step<true>(*this, function, acc)) [[unlikely]]
 								return EvaluableNodeReference::Null();
 						}
 
@@ -741,7 +741,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MAP(EvaluableNode *en, Eva
 							SetTopCurrentIndexInConstructionStack(map_id);
 							SetTopCurrentValueInConstructionStack(map_node);
 
-							if(!operation.template Step<true>(*this, function, acc))
+							if(!operation.template Step<true>(*this, function, acc)) [[unlikely]]
 								return EvaluableNodeReference::Null();
 						}
 
@@ -1760,7 +1760,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_WEAVE(EvaluableNode *en, E
 	}
 
 	//make sure that continuing would not use too much memory
-	if(ConstrainedAllocatedNodes())
+	if(ConstrainedAllocatedNodes()) [[unlikely]]
 	{
 		if(interpreterConstraints->WouldNewAllocatedNodesExceedConstraint(
 			evaluableNodeManager->GetNumberOfUsedNodes() + total_num_elements))
@@ -1886,14 +1886,14 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_REDUCE(EvaluableNode *en, 
 		return EvaluableNodeReference::Null();
 
 	auto function = InterpretNodeWithoutCopyingImmediates(ocn[0]);
-	if(EvaluableNode::IsNull(function))
+	if(EvaluableNode::IsNull(function)) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	auto node_stack = CreateOpcodeStackStateSaver(function);
 
 	//get list
 	auto list = InterpretNode(ocn[1]);
-	if(list == nullptr)
+	if(list == nullptr) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	EvaluableNodeReference previous_result = EvaluableNodeReference::Null();
@@ -3081,12 +3081,12 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_CURRENT_INDEX(EvaluableNod
 		double value = InterpretNodeIntoNumberValue(ocn[0]);
 		if(value >= 0)
 			depth = static_cast<size_t>(value);
-		else
+		else [[unlikely]]
 			return EvaluableNodeReference::Null();
 	}
 
 	//make sure have a large enough stack
-	if(depth >= constructionStack.size())
+	if(depth >= constructionStack.size()) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	//depth is 1-based
@@ -3146,12 +3146,12 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_CURRENT_VALUE(EvaluableNod
 		double value = InterpretNodeIntoNumberValue(ocn[0]);
 		if(value >= 0)
 			depth = static_cast<size_t>(value);
-		else
+		else [[unlikely]]
 			return EvaluableNodeReference::Null();
 	}
 
 	//make sure have a large enough stack
-	if(depth >= constructionStack.size())
+	if(depth >= constructionStack.size()) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	size_t offset = constructionStack.size() - 1 - depth;
@@ -3210,7 +3210,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_PREVIOUS_RESULT(EvaluableN
 		double value = InterpretNodeIntoNumberValue(ocn[0]);
 		if(value >= 0)
 			depth = static_cast<size_t>(value);
-		else
+		else [[unlikely]]
 			return EvaluableNodeReference::Null();
 	}
 
@@ -3220,7 +3220,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_PREVIOUS_RESULT(EvaluableN
 		make_copy = InterpretNodeIntoBoolValue(ocn[1]);
 
 	//make sure have a large enough stack
-	if(depth >= constructionStack.size())
+	if(depth >= constructionStack.size()) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	if(make_copy)

@@ -172,7 +172,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_CONTAINED_ENTITIES_and_COM
 
 	EntityReadReference source_entity = TraverseToExistingEntityReferenceViaEvaluableNodeIDPath<EntityReadReference>(curEntity, entity_id_path);
 	evaluableNodeManager->FreeNodeTreeIfPossible(entity_id_path);
-	if(source_entity == nullptr)
+	if(source_entity == nullptr) [[unlikely]]
 	{
 		for(auto &cond_node : condition_nodes)
 			evaluableNodeManager->FreeNodeTreeIfPossible(cond_node);
@@ -268,8 +268,8 @@ static OpcodeInitializer _ENT_QUERY_SELECT(ENT_QUERY_SELECT, &Interpreter::Inter
 	["E2" "E3"]
 	["E4" "E5"]
 	["E1"]
-	["E1" "E2" "E3" "E4"]
-	["E1" "E2" "E3" "E4"]
+	["E1" "E3" "E4" "E5"]
+	["E1" "E2" "E3" "E5"]
 	["E4"]
 ])", "", R"((apply "destroy_entities" (contained_entities)))"}
 		});

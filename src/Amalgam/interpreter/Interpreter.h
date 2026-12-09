@@ -533,6 +533,12 @@ public:
 		return scopeStack.size() - 1;
 	}
 
+	//returns the current scope stack context, nullptr if none
+	__forceinline EvaluableNode *GetCurrentScopeStackContext()
+	{
+		return scopeStack.back();
+	}
+
 	//creates a stack state saver for the interpreterNodeStack, which will be restored back to its previous condition when this object is destructed
 	__forceinline EvaluableNodeStackStateSaver CreateOpcodeStackStateSaver()
 	{
@@ -550,9 +556,6 @@ public:
 	//will allocate as instructed based on immediate_result
 	EvaluableNodeReference InterpretNode(EvaluableNode *en,
 		EvaluableNodeRequestedValueTypes immediate_result = EvaluableNodeRequestedValueTypes());
-
-	//returns the current scope stack context, nullptr if none
-	EvaluableNode *GetCurrentScopeStackContext();
 
 	//returns an EvaluableNodeReference for value, allocating if necessary based on if immediate result is needed
 	template<typename T>

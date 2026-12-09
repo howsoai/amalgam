@@ -40,7 +40,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_CONTAINS_LABEL(EvaluableNo
 		return EvaluableNodeReference::Null();
 
 	//not allowed if don't have a Entity to work within
-	if(curEntity == nullptr)
+	if(curEntity == nullptr) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	//get label to look up
@@ -58,7 +58,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_CONTAINS_LABEL(EvaluableNo
 		target_entity = EntityReadReference(curEntity);
 
 	//if no entity, clean up assignment assoc
-	if(target_entity == nullptr)
+	if(target_entity == nullptr) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	//make sure not trying to access a private label
@@ -333,7 +333,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_ASSIGN_TO_ENTITY_IF_EQUAL(
 
 	auto label_name_node = InterpretNodeForImmediateUse(ocn[specifies_entity ? 1 : 0]);
 	auto [valid_label_sid, label_sid] = EvaluableNode::ToStringIDIfExists(label_name_node, true);
-	if(!valid_label_sid)
+	if(!valid_label_sid) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	auto node_stack = CreateOpcodeStackStateSaver(label_name_node);
@@ -764,7 +764,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_CALL_ENTITY_and_CALL_ON_EN
 
 	//get a read lock on the entity
 	EntityReadReference called_entity = InterpretNodeIntoRelativeSourceEntityReadReference(ocn[0]);
-	if(called_entity == nullptr)
+	if(called_entity == nullptr) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	auto &ce_enm = called_entity->evaluableNodeManager;
@@ -1000,7 +1000,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_CALL_CONTAINER(EvaluableNo
 	EntityReadReference cur_entity(curEntity);
 	StringInternPool::StringID cur_entity_sid = curEntity->GetIdStringId();
 	EntityReadReference container(curEntity->GetContainer());
-	if(container == nullptr)
+	if(container == nullptr) [[unlikely]]
 		return EvaluableNodeReference::Null();
 	//don't need the curEntity as a reference anymore -- can free the lock
 	cur_entity = EntityReadReference();

@@ -1178,7 +1178,7 @@ EvaluableNodeReference GetIndexMinMaxFromList(EvaluableNode *en, EvaluableNodeMa
 
 	auto &ocn = en->GetOrderedChildNodesReference();
 
-	if(ocn.size() == 0)
+	if(ocn.size() == 0) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	for(size_t i = 0; i < ocn.size(); i++)
@@ -1219,7 +1219,7 @@ EvaluableNodeReference GetIndexMinMaxFromRemainingArgList(EvaluableNode *en, Int
 
 	auto &ocn = en->GetOrderedChildNodesReference();
 
-	if(ocn.size() == 0)
+	if(ocn.size() == 0) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	// First node has already been interpreted and thus needs different handling

@@ -221,11 +221,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_DECLARE(EvaluableNode *en,
 		}
 	#endif
 
-		//get the current layer of the stack
 		EvaluableNode *scope = GetCurrentScopeStackContext();
-		if(scope == nullptr) [[unlikely]]	//this shouldn't happen, but just in case it does
-			return EvaluableNodeReference::Null();
-
 		if(!need_to_interpret_required_vars)
 		{
 			//check each of the required variables and put into the stack if appropriate
@@ -552,7 +548,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_ASSIGN_and_ACCUM(Evaluable
 	if(num_params == 1)
 	{
 		EvaluableNode *assigned_vars_node = ocn[0];
-		if(assigned_vars_node == nullptr)
+		if(assigned_vars_node == nullptr) [[unlikely]]
 			return EvaluableNodeReference::Null();
 
 		EvaluableNodeReference assigned_vars;
@@ -571,7 +567,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_ASSIGN_and_ACCUM(Evaluable
 			assigned_vars = InterpretNodeWithoutCopyingImmediates(assigned_vars_node);
 		}
 
-		if(!EvaluableNode::IsAssociativeArray(assigned_vars))
+		if(!EvaluableNode::IsAssociativeArray(assigned_vars)) [[unlikely]]
 			return EvaluableNodeReference::Null();
 
 		auto node_stack = CreateOpcodeStackStateSaver(assigned_vars);
@@ -663,7 +659,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_ASSIGN_and_ACCUM(Evaluable
 	//using a single variable
 	StringRef variable_sid;
 	variable_sid.SetIDWithReferenceHandoff(InterpretNodeIntoStringIDValueWithReference(ocn[0], true));
-	if(variable_sid == StringInternPool::NOT_A_STRING_ID)
+	if(variable_sid == StringInternPool::NOT_A_STRING_ID) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	//if only 2 params and not accumulating, then just assign/accum the destination
@@ -747,7 +743,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_ASSIGN_and_ACCUM(Evaluable
 	//note the indexing is different for ocn and is_value_unique; the latter needs to subtract 1
 	for(size_t ocn_index = 1; ocn_index + 1 < num_params; ocn_index += 2)
 	{
-		if(AreExecutionResourcesExhausted())
+		if(AreExecutionResourcesExhausted()) [[unlikely]]
 			return EvaluableNodeReference::Null();
 
 		auto address = InterpretNodeForImmediateUse(ocn[ocn_index]);
@@ -1289,7 +1285,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_TARGET(EvaluableNode *en, 
 
 			if(value_number >= 0)
 				depth = static_cast<size_t>(value_number);
-			else if(!FastIsNaN(value_number)) //null/nan should leave depth as 0, any negative value is an error
+			else if(!FastIsNaN(value_number)) [[unlikely]]
 				return EvaluableNodeReference::Null();
 		}
 		else
@@ -1304,7 +1300,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_TARGET(EvaluableNode *en, 
 				double value_number = result->GetNumberValueReference();
 				if(value_number >= 0)
 					depth = static_cast<size_t>(value_number);
-				else if(!FastIsNaN(value_number)) //null/nan should leave depth as 0, any negative value is an error
+				else if(!FastIsNaN(value_number)) [[unlikely]]
 					return EvaluableNodeReference::Null();
 			}
 			else if(node_type == ENT_BOOL && result->GetBoolValueReference())
@@ -1320,7 +1316,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_TARGET(EvaluableNode *en, 
 	}
 
 	//make sure have a large enough stack
-	if(depth >= constructionStack.size())
+	if(depth >= constructionStack.size()) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	size_t offset = constructionStack.size() - 1 - depth;
@@ -1331,7 +1327,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_TARGET(EvaluableNode *en, 
 		EvaluableNode **uninterpreted_target_location =
 			&constructionStack[offset].targetRefPtr->GetValue().nodeValue.code;
 		EvaluableNode **target = InterpretNodeIntoDestination(uninterpreted_target_location, ocn[1], false);
-		if(target == nullptr)
+		if(target == nullptr) [[unlikely]]
 			return EvaluableNodeReference::Null();
 
 		return EvaluableNodeReference(*target, false);
@@ -1428,7 +1424,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_ARGS(EvaluableNode *en, Ev
 	}
 
 	EvaluableNode *arg_node = GetScopeStackGivenDepth(depth);
-	if(arg_node == nullptr)
+	if(arg_node == nullptr) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 #ifdef MULTITHREAD_SUPPORT

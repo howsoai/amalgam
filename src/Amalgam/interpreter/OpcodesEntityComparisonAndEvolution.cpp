@@ -262,7 +262,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MUTATE_ENTITY(EvaluableNod
 	//get the id of the first source entity
 	EntityReadReference source_entity = InterpretNodeIntoRelativeSourceEntityReadReference(ocn[0]);
 	//need a source entity, and can't copy self! (that could cause badness)
-	if(source_entity == nullptr || source_entity == curEntity)
+	if(source_entity == nullptr || source_entity == curEntity) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	//create new entity by mutating
@@ -285,12 +285,12 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MUTATE_ENTITY(EvaluableNod
 	else
 		destination_entity_parent = EntityWriteReference(curEntity);
 
-	if(destination_entity_parent == nullptr)
+	if(destination_entity_parent == nullptr) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	destination_entity_parent->AddContainedEntityViaReference(new_entity, new_entity_id, writeListeners);
 
-	if(new_entity_id == StringInternPool::NOT_A_STRING_ID)
+	if(new_entity_id == StringInternPool::NOT_A_STRING_ID) [[unlikely]]
 	{
 		delete new_entity;
 		return EvaluableNodeReference::Null();
@@ -412,7 +412,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_COMMONALITY_ENTITIES(Evalu
 	}
 
 	auto [source_entity_1, source_entity_2, erbr] = InterpretNodeIntoRelativeSourceEntityReadReferences(ocn[0], ocn[1]);
-	if(source_entity_1 == nullptr || source_entity_2 == nullptr)
+	if(source_entity_1 == nullptr || source_entity_2 == nullptr) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	auto commonality = EntityManipulation::NumberOfSharedNodes(source_entity_1, source_entity_2,
@@ -532,7 +532,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_EDIT_DISTANCE_ENTITIES(Eva
 	}
 
 	auto [source_entity_1, source_entity_2, erbr] = InterpretNodeIntoRelativeSourceEntityReadReferences(ocn[0], ocn[1]);
-	if(source_entity_1 == nullptr || source_entity_2 == nullptr)
+	if(source_entity_1 == nullptr || source_entity_2 == nullptr) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	double edit_distance = EntityManipulation::EditDistance(source_entity_1, source_entity_2,
@@ -696,7 +696,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_INTERSECT_ENTITIES(Evaluab
 
 	destination_entity_parent->AddContainedEntityViaReference(new_entity, new_entity_id, writeListeners);
 
-	if(new_entity_id == StringInternPool::NOT_A_STRING_ID)
+	if(new_entity_id == StringInternPool::NOT_A_STRING_ID) [[unlikely]]
 	{
 		delete new_entity;
 		return EvaluableNodeReference::Null();
@@ -852,7 +852,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_UNION_ENTITIES(EvaluableNo
 		destination_entity_parent = EntityWriteReference(curEntity);
 
 	if(destination_entity_parent == nullptr
-		|| !CanCreateNewEntityFromConstraints(destination_entity_parent, new_entity_id, num_new_entities))
+		|| !CanCreateNewEntityFromConstraints(destination_entity_parent, new_entity_id, num_new_entities)) [[unlikely]]
 	{
 		delete new_entity;
 		return EvaluableNodeReference::Null();
@@ -864,7 +864,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_UNION_ENTITIES(EvaluableNo
 
 	destination_entity_parent->AddContainedEntityViaReference(new_entity, new_entity_id, writeListeners);
 
-	if(new_entity_id == StringInternPool::NOT_A_STRING_ID)
+	if(new_entity_id == StringInternPool::NOT_A_STRING_ID) [[unlikely]]
 	{
 		delete new_entity;
 		return EvaluableNodeReference::Null();
@@ -1035,11 +1035,11 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_DIFFERENCE_ENTITIES(Evalua
 		return EvaluableNodeReference::Null();
 
 	auto [entity_1, entity_2, erbr] = InterpretNodeIntoRelativeSourceEntityReadReferences(ocn[0], ocn[1]);
-	if(entity_1 == nullptr || entity_2 == nullptr)
+	if(entity_1 == nullptr || entity_2 == nullptr) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	//can't difference with self
-	if(entity_1 == curEntity || entity_2 == curEntity)
+	if(entity_1 == curEntity || entity_2 == curEntity) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	return EntityManipulation::DifferenceEntities(this, entity_1, entity_2);
@@ -1227,7 +1227,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MIX_ENTITIES(EvaluableNode
 		destination_entity_parent = EntityWriteReference(curEntity);
 
 	if(destination_entity_parent == nullptr
-		|| !CanCreateNewEntityFromConstraints(destination_entity_parent, new_entity_id, num_new_entities))
+		|| !CanCreateNewEntityFromConstraints(destination_entity_parent, new_entity_id, num_new_entities)) [[unlikely]]
 	{
 		delete new_entity;
 		return EvaluableNodeReference::Null();
@@ -1239,7 +1239,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MIX_ENTITIES(EvaluableNode
 
 	destination_entity_parent->AddContainedEntityViaReference(new_entity, new_entity_id, writeListeners);
 
-	if(new_entity_id == StringInternPool::NOT_A_STRING_ID)
+	if(new_entity_id == StringInternPool::NOT_A_STRING_ID) [[unlikely]]
 	{
 		delete new_entity;
 		return EvaluableNodeReference::Null();

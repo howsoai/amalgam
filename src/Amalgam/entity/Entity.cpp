@@ -485,7 +485,7 @@ EvaluableNodeReference Entity::ExecuteOnEntity(EvaluableNode *code,
 )
 {
 	//no code, can't do anything
-	if(code == nullptr)
+	if(code == nullptr) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	//if multithreading, either already has a lock via enm_lock or doesn't need one, so just copy and return
@@ -494,7 +494,7 @@ EvaluableNodeReference Entity::ExecuteOnEntity(EvaluableNode *code,
 
 	if(code->GetIsIdempotent())
 	{
-		if(code == nullptr)
+		if(code == nullptr) [[unlikely]]
 			return EvaluableNodeReference::Null();
 
 		EvaluableNodeReference retval = evaluableNodeManager.DeepAllocCopy(code, false);

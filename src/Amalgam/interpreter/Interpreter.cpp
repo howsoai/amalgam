@@ -380,15 +380,6 @@ EvaluableNodeReference Interpreter::InterpretNode(EvaluableNode *en, EvaluableNo
 	return retval;
 }
 
-EvaluableNode *Interpreter::GetCurrentScopeStackContext()
-{
-	//this should not happen, but just in case
-	if(scopeStack.size() < 1)
-		return nullptr;
-
-	return scopeStack.back();
-}
-
 std::pair<bool, std::string> Interpreter::InterpretNodeIntoStringValue(EvaluableNode *n, bool key_string)
 {
 	if(EvaluableNode::IsNull(n))

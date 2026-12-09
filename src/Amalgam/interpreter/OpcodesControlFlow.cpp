@@ -231,7 +231,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_CALL(EvaluableNode *en, Ev
 		return EvaluableNodeReference::Null();
 
 	auto function = InterpretNodeWithoutCopyingImmediates(ocn[0]);
-	if(EvaluableNode::IsNull(function))
+	if(EvaluableNode::IsNull(function)) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	if(function.GetIsIdempotent())
@@ -301,7 +301,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_CALL(EvaluableNode *en, Ev
 		}
 	}
 
-	bool profiling_call = false;
+	//if profiling
 	if(_label_profiling_enabled && curEntity != nullptr)
 	{
 		auto [label_sid, found] = curEntity->GetLabelForNodeIfExists(function);
@@ -310,7 +310,6 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_CALL(EvaluableNode *en, Ev
 			PerformanceProfiler::StartOperation(string_intern_pool.GetStringViewFromID(label_sid), num_nodes);
 		else
 			PerformanceProfiler::StartOperation("", num_nodes);
-		profiling_call = true;
 	}
 
 	InterpretAndPushNewScopeStackNode(ocn.size() > 1 ? ocn[1] : nullptr, false);
@@ -324,7 +323,8 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_CALL(EvaluableNode *en, Ev
 	if(result.IsNonNullNodeReference() && result->GetType() == ENT_RETURN)
 		result = RemoveTopConcludeOrReturnNode(result, evaluableNodeManager);
 
-	if(profiling_call)
+	//if profiling
+	if(_label_profiling_enabled && curEntity != nullptr)
 		PerformanceProfiler::EndOperation(evaluableNodeManager->GetNumberOfUsedNodes());
 
 	return result;
@@ -382,7 +382,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_WHILE(EvaluableNode *en, E
 
 		//count an extra cycle for each loop
 		//this ensures that even if all of the nodes are immediate, it'll still count the performance
-		if(AreExecutionResourcesExhausted(true))
+		if(AreExecutionResourcesExhausted(true)) [[unlikely]]
 		{
 			PopConstructionContextAndGetExecutionSideEffectFlag();
 			return EvaluableNodeReference::Null();
@@ -572,7 +572,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_APPLY(EvaluableNode *en, E
 
 	//can't interpret for immediate use in case the node has child nodes that will be prepended
 	auto type_node = InterpretNode(ocn[0]);
-	if(EvaluableNode::IsNull(type_node))
+	if(EvaluableNode::IsNull(type_node)) [[unlikely]]
 	{
 		evaluableNodeManager->FreeNodeTreeIfPossible(type_node);
 		return EvaluableNodeReference::Null();
@@ -590,7 +590,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_APPLY(EvaluableNode *en, E
 		new_type = type_node->GetType();
 	}
 
-	if(!IsEvaluableNodeTypeValid(new_type))
+	if(!IsEvaluableNodeTypeValid(new_type)) [[unlikely]]
 	{
 		evaluableNodeManager->FreeNodeTreeIfPossible(type_node);
 		return EvaluableNodeReference::Null();
@@ -837,7 +837,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_OPCODE_STACK(EvaluableNode
 		else
 			actual_offset = depth;
 
-		if(actual_offset < 0 || actual_offset >= static_cast<int64_t>(opcodeStackNodes.size()))
+		if(actual_offset < 0 || actual_offset >= static_cast<int64_t>(opcodeStackNodes.size())) [[unlikely]]
 		{
 			return EvaluableNodeReference::Null();
 		}

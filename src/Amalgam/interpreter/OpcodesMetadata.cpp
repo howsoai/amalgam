@@ -323,7 +323,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_GET_VALUE(EvaluableNode *e
 		return EvaluableNodeReference::Null();
 
 	auto n = InterpretNode(ocn[0], immediate_result.ToSimplestNodeValue());
-	if(n == nullptr)
+	if(n == nullptr) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	if(n.uniqueUnreferencedTopNode)
@@ -636,7 +636,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_GET_ENTITY_ANNOTATIONS_and
 	else
 		target_entity = EntityReadReference(curEntity);
 
-	if(target_entity == nullptr)
+	if(target_entity == nullptr) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	if(label_sid == StringInternPool::NOT_A_STRING_ID)
@@ -673,7 +673,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_GET_ENTITY_ANNOTATIONS_and
 	}
 
 	auto label_value = target_entity->GetValueAtLabel(label_sid, nullptr).first;
-	if(label_value == nullptr)
+	if(label_value == nullptr) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	//has valid label

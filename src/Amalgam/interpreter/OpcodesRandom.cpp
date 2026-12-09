@@ -276,7 +276,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_RAND(EvaluableNode *en, Ev
 	if(ocn.size() >= 2)
 	{
 		double num_value = InterpretNodeIntoNumberValue(ocn[1]);
-		if(FastIsNaN(num_value) || num_value < 0)
+		if(FastIsNaN(num_value) || num_value < 0) [[unlikely]]
 			return EvaluableNodeReference::Null();
 		number_to_generate = static_cast<size_t>(num_value);
 		generate_list = true;
@@ -552,7 +552,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_GET_ENTITY_RAND_SEED(Evalu
 	else
 		entity = EntityReadReference(curEntity);
 
-	if(entity == nullptr)
+	if(entity == nullptr) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	std::string rand_state_string = entity->GetRandomState();
@@ -631,7 +631,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_SET_ENTITY_RAND_SEED(Evalu
 
 	auto &ocn = en->GetOrderedChildNodesReference();
 	size_t num_params = ocn.size();
-	if(num_params < 1)
+	if(num_params < 1) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	//retrieve parameter to determine whether to deep set the seeds, if applicable
@@ -655,14 +655,14 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_SET_ENTITY_RAND_SEED(Evalu
 	else
 		entity = EntityWriteReference(curEntity);
 
-	if(entity == nullptr)
+	if(entity == nullptr) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 #ifdef MULTITHREAD_SUPPORT
 	if(deep_set)
 	{
 		auto contained_entities = entity->GetAllDeeplyContainedEntityReferencesGroupedByDepth<EntityWriteReference>();
-		if(contained_entities == nullptr)
+		if(contained_entities == nullptr) [[unlikely]]
 			return EvaluableNodeReference::Null();
 
 		entity->SetRandomState(seed_string, true, writeListeners, &contained_entities);

@@ -274,7 +274,7 @@ EvaluableNode *Parser::GetCodeForPathToSharedNodeFromParentAToParentB(UnparseDat
 		}
 
 		//could not find a common ancestor, so error out
-		if(lowest_common_node == nullptr)
+		if(lowest_common_node == nullptr) [[unlikely]]
 		{
 		#ifdef AMALGAM_FAST_MEMORY_INTEGRITY
 			AmlgAssert(false);
@@ -549,12 +549,14 @@ void Parser::SkipToEndOfIdentifier(bool allow_leading_label_marks)
 
 std::string Parser::GetNextIdentifier(bool allow_leading_label_marks)
 {
-	if(pos >= code.size())
+	if(pos >= code.size()) [[unlikely]]
 		return std::string();
 
 	//if quoted string, then go until the next end quote
 	if(code[pos] == '"')
+	{
 		return ParseString();
+	}
 	else
 	{
 		size_t start_pos = pos;
@@ -568,7 +570,7 @@ EvaluableNode *Parser::GetNextToken(EvaluableNode *parent_node, bool parsing_ass
 	EvaluableNode *new_token = evaluableNodeManager->AllocNode(ENT_NULL);
 
 	SkipWhitespaceAndAccumulateAttributes(new_token);
-	if(pos >= code.size())
+	if(pos >= code.size()) [[unlikely]]
 	{
 		FreeNode(new_token);
 		return nullptr;
@@ -585,7 +587,7 @@ EvaluableNode *Parser::GetNextToken(EvaluableNode *parent_node, bool parsing_ass
 		if(cur_char == '(')
 			SkipWhitespaceAndAccumulateAttributes(new_token);
 
-		if(pos >= code.size())
+		if(pos >= code.size()) [[unlikely]]
 		{
 			FreeNode(new_token);
 			return nullptr;
@@ -884,12 +886,12 @@ EvaluableNode *Parser::ParseCode(bool parsing_assoc_key)
 
 	if(!parsing_assoc_key)
 	{
-		if(numOpenParenthesis > num_allowed_open_parens)
+		if(numOpenParenthesis > num_allowed_open_parens) [[unlikely]]
 		{
 			EmitWarning(StringManipulation::NumberToString(
 				static_cast<size_t>(numOpenParenthesis - num_allowed_open_parens)) + " missing closing parenthesis");
 		}
-		else if(numOpenParenthesis < 0)
+		else if(numOpenParenthesis < 0) [[unlikely]]
 		{
 			EmitWarning(StringManipulation::NumberToString(static_cast<size_t>(-numOpenParenthesis))
 				+ " extra closing parenthesis");
@@ -1029,7 +1031,7 @@ void Parser::Unparse(UnparseData &upd, EvaluableNode *tree, EvaluableNode *paren
 	AmlgAssert(!(upd.cycleFree && tree != nullptr && tree->GetNeedCycleCheck()));
 #endif
 
-	if(upd.result.size() > upd.maxLength)
+	if(upd.result.size() > upd.maxLength) [[unlikely]]
 		return;
 
 	//if need to check for circular references,
@@ -1550,7 +1552,7 @@ void Parser::PreevaluateNodes(EvaluableNode *&top_node)
 		if(node_type == ENT_GET || node_type == ENT_TARGET)
 		{
 			EvaluableNode *target = GetNodeFromRelativeCodePath(n);
-			if(target == nullptr)
+			if(target == nullptr) [[unlikely]]
 				EmitWarning("Could not resolve location, using null instead");
 
 			replace_node(n, target);

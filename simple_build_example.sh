@@ -6,7 +6,7 @@ INCLUDE_DIRS="-I${PWD}/src/3rd_party -I${PWD}/src/Amalgam -I${PWD}/src/Amalgam/e
 
 SOURCES=$(find ${PWD}/src -name '*.cpp')
 
-THIRD_PARTY_FLAGS="-DUSE_OS_TZDB=1 -Wno-deprecated-declarations"
+THIRD_PARTY_FLAGS="-DUSE_OS_TZDB=1 -Wno-deprecated-declarations -Wno-free-nonheap-object"
 
 # debug flags
 COMPILER_FLAGS="-g -O0"
@@ -15,6 +15,6 @@ COMPILER_FLAGS="-g -O0"
 
 LINKER_FLAGS="-lpthread"
 
-${CC} ${THIRD_PARTY_FLAGS} ${COMPILER_FLAGS} ${SOURCES} ${INCLUDE_DIRS} -o amalgam ${LINKER_FLAGS}
+${CC} -std=c++20 ${THIRD_PARTY_FLAGS} ${COMPILER_FLAGS} ${SOURCES} ${INCLUDE_DIRS} -o amalgam ${LINKER_FLAGS}
 
 ls

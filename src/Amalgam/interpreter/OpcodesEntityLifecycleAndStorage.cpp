@@ -542,7 +542,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_LOAD(EvaluableNode *en, Ev
 		return EvaluableNodeReference::Null();
 
 	std::string path = InterpretNodeIntoStringValueEmptyNull(ocn[0]);
-	if(path.empty())
+	if(path.empty()) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	std::string file_type = "";
@@ -719,7 +719,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_LOAD_ENTITY(EvaluableNode 
 	if(ocn.size() > 1)
 		std::tie(destination_entity_parent, new_entity_id) = InterpretNodeIntoDestinationEntity(ocn[1]);
 
-	if(destination_entity_parent == nullptr)
+	if(destination_entity_parent == nullptr) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	EntityExternalInterface::LoadEntityStatus status;
@@ -739,7 +739,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_LOAD_ENTITY(EvaluableNode 
 #endif
 
 	//handle errors
-	if(!status.loaded)
+	if(!status.loaded) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	//accumulate usage
@@ -1060,7 +1060,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_STORE_ENTITY(EvaluableNode
 	// and prevent deadlock if one of the params accessed the entity
 	//StoreEntityToResource will read lock all contained entities appropriately
 	EntityReadReference source_entity = InterpretNodeIntoRelativeSourceEntityReadReference(ocn[1]);
-	if(source_entity == nullptr || source_entity == curEntity)
+	if(source_entity == nullptr || source_entity == curEntity) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	bool stored_successfully = asset_manager.StoreEntityToResource(source_entity, asset_params,
@@ -1198,7 +1198,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_FLATTEN_ENTITY(EvaluableNo
 		include_version = InterpretNodeIntoBoolValue(ocn[3]);
 
 	EntityReadReference entity = InterpretNodeIntoRelativeSourceEntityReadReference(ocn[0]);
-	if(entity == nullptr)
+	if(entity == nullptr) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	auto erbr = entity->GetAllDeeplyContainedEntityReferencesGroupedByDepth<EntityReadReference>();
@@ -1246,9 +1246,8 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_RETRIEVE_ENTITY_ROOT(Evalu
 	else
 		target_entity = EntityReadReference(curEntity);
 
-	if(target_entity == nullptr)
+	if(target_entity == nullptr) [[unlikely]]
 		return EvaluableNodeReference::Null();
-
 
 	return target_entity->GetRoot(evaluableNodeManager);
 }
@@ -1483,14 +1482,14 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_SET_ENTITY_PERMISSIONS(Eva
 	auto id_node = InterpretNode(ocn[0]);
 	EntityWriteReference entity = TraverseToExistingEntityReferenceViaEvaluableNodeIDPath<EntityWriteReference>(curEntity, id_node);
 
-	if(entity == nullptr)
+	if(entity == nullptr) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 #ifdef MULTITHREAD_SUPPORT
 	if(deep_set)
 	{
 		auto contained_entities = entity->GetAllDeeplyContainedEntityReferencesGroupedByDepth<EntityWriteReference>();
-		if(contained_entities == nullptr)
+		if(contained_entities == nullptr) [[unlikely]]
 			return EvaluableNodeReference::Null();
 
 		entity->SetPermissions(permissions_to_set, permission_values, true, writeListeners, &contained_entities);

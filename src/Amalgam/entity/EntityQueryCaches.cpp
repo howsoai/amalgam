@@ -450,7 +450,7 @@ EvaluableNodeReference EntityQueryCaches::ComputeMode(const EntityQuery &query, 
 #endif
 
 	size_t column_index = sbfds.GetColumnIndexFromLabelId(query.singleLabel);
-	if(column_index == std::numeric_limits<size_t>::max())
+	if(column_index == std::numeric_limits<size_t>::max()) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
 	size_t weight_column_index = sbfds.GetColumnIndexFromLabelId(query.weightLabel);

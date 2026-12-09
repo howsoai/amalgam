@@ -1020,7 +1020,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_APPEND(EvaluableNode *en, 
 	size_t new_list_cur_index = 0;
 	for(size_t param_index = 1; param_index < ocn.size(); param_index++)
 	{
-		if(AreExecutionResourcesExhausted())
+		if(AreExecutionResourcesExhausted()) [[unlikely]]
 			return EvaluableNodeReference::Null();
 
 		//get evaluated parameter
@@ -2260,9 +2260,9 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_REMOVE(EvaluableNode *en, 
 		return EvaluableNodeReference::Null();
 
 	auto container = InterpretNodeWithoutCopyingImmediates(ocn[0]);
-	if(EvaluableNode::IsNull(container))
+	if(EvaluableNode::IsNull(container)) [[unlikely]]
 		return EvaluableNodeReference::Null();
-	if(container->IsTerminal())
+	if(container->IsTerminal()) [[unlikely]]
 		return container;
 
 	auto node_stack = CreateOpcodeStackStateSaver(container);
@@ -2528,9 +2528,9 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_KEEP(EvaluableNode *en, Ev
 		return EvaluableNodeReference::Null();
 
 	auto container = InterpretNodeWithoutCopyingImmediates(ocn[0]);
-	if(EvaluableNode::IsNull(container))
+	if(EvaluableNode::IsNull(container)) [[unlikely]]
 		return EvaluableNodeReference::Null();
-	if(container->IsTerminal())
+	if(container->IsTerminal()) [[unlikely]]
 		return container;
 
 	auto node_stack = CreateOpcodeStackStateSaver(container);

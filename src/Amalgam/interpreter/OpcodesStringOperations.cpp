@@ -709,7 +709,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_CONCAT(EvaluableNode *en, 
 		if(AreExecutionResourcesExhausted()
 				|| (interpreterConstraints != nullptr
 					&& interpreterConstraints->ConstrainedAllocatedNodes()
-					&& s.size() > interpreterConstraints->maxNumAllocatedNodes))
+					&& s.size() > interpreterConstraints->maxNumAllocatedNodes)) [[unlikely]]
 			return EvaluableNodeReference::Null();
 
 		//since UTF-8, don't need to do any conversions to concatenate

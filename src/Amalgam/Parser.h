@@ -118,6 +118,7 @@ namespace EvaluableNodeParsing
 		//any warnings from parsing
 		std::vector<std::string> warnings;
 
+//TODO 26421: change this into a stack, then only populate as an assoc if needed for preprocessor
 		//parentNodes contains each reference as the key and the parent as the value
 		EvaluableNode::ReferenceAssocType parentNodes;
 

@@ -382,7 +382,7 @@ bool AmalgamExample::ValidateExample(Entity *entity)
 	{
 		//use the begin/end constructor since std::string_view isn't universally supported
 		std::regex pattern(begin(regexMatch), end(regexMatch), std::regex::ECMAScript);
-		if(std::regex_match(result_str, pattern))
+		if(!std::regex_search(result_str, pattern))
 		{
 			std::cerr << "Failed, ran code:" << std::endl;
 			std::cerr << example << std::endl;

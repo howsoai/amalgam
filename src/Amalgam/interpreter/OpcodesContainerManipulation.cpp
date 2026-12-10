@@ -176,14 +176,7 @@ static OpcodeInitializer _ENT_TAIL(ENT_TAIL, &Interpreter::InterpretNode_ENT_TAI
 	f 6
 })",
 //just check that some subset worked
-R"&(^\s*\{\s*
-(?:a\s+1\s*)?
-(?:b\s+2\s*)?
-(?:c\s+3\s*)?
-(?:d\s+4\s*)?
-(?:e\s+5\s*)?
-(?:f\s+6\s*)?
-\}$)&"},
+R"&(^\s*\{\s*(?:a\s+1\s*)?(?:b\s+2\s*)?(?:c\s+3\s*)?(?:d\s+4\s*)?(?:e\s+5\s*)?(?:f\s+6\s*)?\}\s*$)&"},
 			{R"&((tail
 	(associate
 		"a"
@@ -202,14 +195,7 @@ R"&(^\s*\{\s*
 	2
 ))&", R"({b 2 c 3})",
 //just check that some subset worked
-R"&(^\s*\{\s*
-(?:a\s+1\s*)?
-(?:b\s+2\s*)?
-(?:c\s+3\s*)?
-(?:d\s+4\s*)?
-(?:e\s+5\s*)?
-(?:f\s+6\s*)?
-\}$)&"},
+R"&(^\s*\{\s*(?:a\s+1\s*)?(?:b\s+2\s*)?(?:c\s+3\s*)?(?:d\s+4\s*)?(?:e\s+5\s*)?(?:f\s+6\s*)?\}\s*$)&"},
 			{R"&((tail
 	(associate
 		"a"
@@ -233,14 +219,7 @@ R"&(^\s*\{\s*
 	d 4
 })",
 //just check that some subset worked
-R"&(^\s*\{\s*
-(?:a\s+1\s*)?
-(?:b\s+2\s*)?
-(?:c\s+3\s*)?
-(?:d\s+4\s*)?
-(?:e\s+5\s*)?
-(?:f\s+6\s*)?
-\}$)&"},
+R"&(^\s*\{\s*(?:a\s+1\s*)?(?:b\s+2\s*)?(?:c\s+3\s*)?(?:d\s+4\s*)?(?:e\s+5\s*)?(?:f\s+6\s*)?\}\s*$)&"},
 			{R"&((tail
 	(associate
 		"a"
@@ -266,14 +245,7 @@ R"&(^\s*\{\s*
 	f 6
 })",
 //just check that some subset worked
-R"&(^\s*\{\s*
-(?:a\s+1\s*)?
-(?:b\s+2\s*)?
-(?:c\s+3\s*)?
-(?:d\s+4\s*)?
-(?:e\s+5\s*)?
-(?:f\s+6\s*)?
-\}$)&" },
+R"&(^\s*\{\s*(?:a\s+1\s*)?(?:b\s+2\s*)?(?:c\s+3\s*)?(?:d\s+4\s*)?(?:e\s+5\s*)?(?:f\s+6\s*)?\}\s*$)&" },
 			{R"&((tail
 	(associate
 		"a"
@@ -636,14 +608,7 @@ static OpcodeInitializer _ENT_TRUNC(ENT_TRUNC, &Interpreter::InterpretNode_ENT_T
 	f 6
 })",
 //just check that some subset worked
-R"&(^\s*\{\s*
-(?:a\s+1\s*)?
-(?:b\s+2\s*)?
-(?:c\s+3\s*)?
-(?:d\s+4\s*)?
-(?:e\s+5\s*)?
-(?:f\s+6\s*)?
-\}$)&" },
+R"&(^\s*\{\s*(?:a\s+1\s*)?(?:b\s+2\s*)?(?:c\s+3\s*)?(?:d\s+4\s*)?(?:e\s+5\s*)?(?:f\s+6\s*)?\}\s*$)&" },
 			{R"&((trunc
 	(associate
 		"a"
@@ -662,14 +627,7 @@ R"&(^\s*\{\s*
 	2
 ))&", R"({e 5 f 6})",
 //just check that some subset worked
-R"&(^\s*\{\s*
-(?:a\s+1\s*)?
-(?:b\s+2\s*)?
-(?:c\s+3\s*)?
-(?:d\s+4\s*)?
-(?:e\s+5\s*)?
-(?:f\s+6\s*)?
-\}$)&" },
+R"&(^\s*\{\s*(?:a\s+1\s*)?(?:b\s+2\s*)?(?:c\s+3\s*)?(?:d\s+4\s*)?(?:e\s+5\s*)?(?:f\s+6\s*)?\}\s*$)&" },
 			{R"&((trunc
 	(associate
 		"a"
@@ -693,14 +651,7 @@ R"&(^\s*\{\s*
 	f 6
 })",
 //just check that some subset worked
-R"&(^\s*\{\s*
-(?:a\s+1\s*)?
-(?:b\s+2\s*)?
-(?:c\s+3\s*)?
-(?:d\s+4\s*)?
-(?:e\s+5\s*)?
-(?:f\s+6\s*)?
-\}$)&" },
+R"&(^\s*\{\s*(?:a\s+1\s*)?(?:b\s+2\s*)?(?:c\s+3\s*)?(?:d\s+4\s*)?(?:e\s+5\s*)?(?:f\s+6\s*)?\}\s*$)&" },
 			{R"&((trunc
 	(associate
 		"a"
@@ -726,14 +677,7 @@ R"&(^\s*\{\s*
 	f 6
 })",
 //just check that some subset worked
-R"&(^\s*\{\s*
-(?:a\s+1\s*)?
-(?:b\s+2\s*)?
-(?:c\s+3\s*)?
-(?:d\s+4\s*)?
-(?:e\s+5\s*)?
-(?:f\s+6\s*)?
-\}$)&" },
+R"&(^\s*\{\s*(?:a\s+1\s*)?(?:b\s+2\s*)?(?:c\s+3\s*)?(?:d\s+4\s*)?(?:e\s+5\s*)?(?:f\s+6\s*)?\}\s*$)&" },
 			{R"&((trunc
 	(associate
 		"a"

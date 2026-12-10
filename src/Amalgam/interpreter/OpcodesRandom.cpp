@@ -85,12 +85,7 @@ static OpcodeInitializer _ENT_RAND(ENT_RAND, &Interpreter::InterpretNode_ENT_RAN
 	)
 	4
 ))&", R"(["c" "c" "c" "d"])",
-R"&(\[\s*
-	"(?:c|d)"\s*
-	"(?:c|d)"\s*
-	"(?:c|d)"\s*
-	"(?:c|d)"\s*
-\])&"
+R"&(\[\s*"(?:c|d)"\s*"(?:c|d)"\s*"(?:c|d)"\s*"(?:c|d)"\s*\])&"
 },
 			{R"&(;should come out somewhere near the correct proportion
 (zip
@@ -106,11 +101,8 @@ R"&(\[\s*
 	)
 	1
 ))&", R"({a 30 b 50 c 20})",
-			R"&(\{\s*
-	a\s+(\d+)\s+
-	b\s+(\d+)\s+
-	c\s+(\d+)\s*
-\})&"
+			//the keys can come out in any order
+			R"&(\{(?:\s*[abc]\s+\d+){3}\s*\})&"
 },
 			{R"&(;these should be weighted toward smaller numbers
 (rand
@@ -129,11 +121,7 @@ R"&(\[\s*
 	3
 	.true
 ))&", R"([2 6 1])",
-			R"&(\[\s*
-	(\d+)\s*
-	(\d+)\s*
-	(\d+)\s*
-\])&"
+			R"&(\[\s*(\d+)\s+(\d+)\s+(\d+)\s*\])&"
 }
 		});
 	d.valueNewness = OpcodeDetails::OpcodeReturnNewnessType::CONDITIONAL;

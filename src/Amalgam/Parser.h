@@ -18,60 +18,6 @@ namespace EvaluableNodeParsing
 	//prefix used in the comments when attributing sources to EvaluableNodes
 	static inline const std::string sourceCommentPrefix = "src: ";
 
-	//data passed down through recursion with Unparser
-	class Unparser
-	{
-	public:
-		//appends to the string s that represents the code tree
-		//if expanded_whitespace, then it will add whitespace as appropriate to make it pretty
-		// each line is additionally indented by the number of spaces specified
-		// if need_initial_indent is true, then it will perform an indentation before generating the first code,
-		// otherwise, will assume the indentation is already where it should be
-		void Unparse(EvaluableNode *tree, EvaluableNode *parent, bool expanded_whitespace,
-			size_t indentation_depth, bool need_initial_indent);
-
-		//returns code that will get from location a to b.
-		EvaluableNode *GetCodeForPathToSharedNodeFromParentAToParentB(EvaluableNodeManager &enm,
-			EvaluableNode *shared_node, EvaluableNode *a_parent, EvaluableNode *b_parent);
-
-		//Prints out all comments for the respective node
-		static void AppendComments(EvaluableNode *n, size_t indentation_depth, bool pretty, std::string &to_append);
-
-		//Prints out all annotations for the respective node
-		static void AppendAnnotations(EvaluableNode *n, size_t indentation_depth, bool pretty, std::string &to_append);
-
-		//Prints out key and its associated node n
-		void AppendAssocKeyValuePair(StringInternPool::StringID key_sid, EvaluableNode *n, EvaluableNode *parent,
-			bool expanded_whitespace, size_t indentation_depth, bool need_initial_space);
-
-		//result string
-		std::string result;
-
-		//parentNodes contains each reference as the key and the parent as the value
-		EvaluableNode::ReferenceAssocType parentNodes;
-
-		//top node of what is being unparsed
-		EvaluableNode *topNode;
-
-		//maximum string length
-		size_t maxLength;
-
-		//if true, then the tree is cycle free and don't need to keep track of potential circular references
-		bool cycleFree;
-
-		//if true, then should be marked for preevaluation
-		bool preevaluationNeeded;
-
-		//if true, then emit comments, labels, concurrency, preevaluations, etc.
-		bool emitAttributes;
-
-		//if true, then it will perform a sort on all unordered nodes
-		bool sortKeys;
-
-		//if true, then transaction unparsing
-		bool transaction;
-	};
-
 	class Parser
 	{
 	public:
@@ -88,7 +34,7 @@ namespace EvaluableNodeParsing
 		std::tuple<EvaluableNodeReference, std::vector<std::string>, size_t> ParseNextTransactionalBlock();
 
 		//returns true if at the end of the file
-		bool ParsedAllTransactionalBlocks()
+		inline bool ParsedAllTransactionalBlocks()
 		{
 			return (pos + 1 >= code.size());
 		}
@@ -166,12 +112,6 @@ namespace EvaluableNodeParsing
 		//Original source (e.g., file if applicable)
 		std::string originalSource;
 
-		//if true, will prepend debug sources to node comments
-		bool debugSources;
-
-		//if true, will allow loading of files
-		bool allowFileLoading;
-
 		//contains a list of nodes that need to be preevaluate on parsing
 		std::vector<EvaluableNode *> preevaluationNodes;
 
@@ -183,14 +123,74 @@ namespace EvaluableNodeParsing
 
 		EvaluableNodeManager *evaluableNodeManager;
 
-		//if true, then it will ignore any incomplete or erroneous opcodes except the outermost one
-		bool transactionalParse;
-
 		//offset of the last code that was properly completed
 		size_t charOffsetStartOfLastCompletedCode;
 
+		//if true, will prepend debug sources to node comments
+		bool debugSources;
+
+		//if true, will allow loading of files
+		bool allowFileLoading;
+
+		//if true, then it will ignore any incomplete or erroneous opcodes except the outermost one
+		bool transactionalParse;
+
 		//set to true if the code is complete, that is, all parenthesis match
 		bool codeComplete;
+	};
+
+	//data passed down through recursion with Unparser
+	class Unparser
+	{
+	public:
+		//appends to the string s that represents the code tree
+		//if expanded_whitespace, then it will add whitespace as appropriate to make it pretty
+		// each line is additionally indented by the number of spaces specified
+		// if need_initial_indent is true, then it will perform an indentation before generating the first code,
+		// otherwise, will assume the indentation is already where it should be
+		void Unparse(EvaluableNode *tree, EvaluableNode *parent, bool expanded_whitespace,
+			size_t indentation_depth, bool need_initial_indent);
+
+		//returns code that will get from location a to b.
+		EvaluableNode *GetCodeForPathToSharedNodeFromParentAToParentB(EvaluableNodeManager &enm,
+			EvaluableNode *shared_node, EvaluableNode *a_parent, EvaluableNode *b_parent);
+
+		//Prints out all comments for the respective node
+		void AppendComments(EvaluableNode *n, size_t indentation_depth, bool pretty);
+
+		//Prints out all annotations for the respective node
+		void AppendAnnotations(EvaluableNode *n, size_t indentation_depth, bool pretty);
+
+		//Prints out key and its associated node n
+		void AppendAssocKeyValuePair(StringInternPool::StringID key_sid, EvaluableNode *n, EvaluableNode *parent,
+			bool expanded_whitespace, size_t indentation_depth, bool need_initial_space);
+
+		//result string
+		std::string result;
+
+		//parentNodes contains each reference as the key and the parent as the value
+		EvaluableNode::ReferenceAssocType parentNodes;
+
+		//top node of what is being unparsed
+		EvaluableNode *topNode;
+
+		//maximum string length
+		size_t maxLength;
+
+		//if true, then the tree is cycle free and don't need to keep track of potential circular references
+		bool cycleFree;
+
+		//if true, then should be marked for preevaluation
+		bool preevaluationNeeded;
+
+		//if true, then emit comments, labels, concurrency, preevaluations, etc.
+		bool emitAttributes;
+
+		//if true, then it will perform a sort on all unordered nodes
+		bool sortKeys;
+
+		//if true, then transaction unparsing
+		bool transaction;
 	};
 
 	//Parses the code string and returns:

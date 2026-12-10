@@ -142,565 +142,6 @@ static inline bool HasCharactersBeyondIdentifier(std::string_view s, bool label 
 
 namespace EvaluableNodeParsing
 {
-
-void Unparser::Unparse(EvaluableNode *tree, EvaluableNode *parent, bool expanded_whitespace,
-	size_t indentation_depth, bool need_initial_indent)
-{
-#ifdef AMALGAM_FAST_MEMORY_INTEGRITY
-	AmlgAssert(!(upd.cycleFree && tree != nullptr && tree->GetNeedCycleCheck()));
-#endif
-
-	if(result.size() > maxLength) [[unlikely]]
-		return;
-
-	//if need to check for circular references,
-	// can skip if nullptr, as the code below this will handle nullptr and apply appropriate spacing
-	if(!cycleFree && tree != nullptr)
-	{
-		//keep track of what was visited
-		auto [dest_node_with_parent, inserted] = parentNodes.emplace(tree, parent);
-
-		//if code already referenced, then print path to it
-		if(!inserted)
-		{
-			preevaluationNeeded = true;
-
-			EvaluableNodeManager enm;
-			EvaluableNode *code_to_print = GetCodeForPathToSharedNodeFromParentAToParentB(enm,
-				tree, parent, dest_node_with_parent->second);
-			//unparse the path using a new set of parentNodes as to not pollute the one currently being unparsed
-			EvaluableNode::ReferenceAssocType references;
-			std::swap(parentNodes, references);
-			Unparse(code_to_print, nullptr, expanded_whitespace, indentation_depth, need_initial_indent);
-			std::swap(parentNodes, references);	//put the old parentNodes back
-			//don't free code_to_print, but let enm's destructor clean it up
-
-			return;
-		}
-	}
-
-	//add indentation
-	if(expanded_whitespace && need_initial_indent)
-	{
-		for(size_t i = 0; i < indentation_depth; i++)
-			result.push_back(indentationCharacter);
-	}
-
-	if(tree == nullptr)
-	{
-		result.append(expanded_whitespace ? ".null\r\n" : ".null");
-		return;
-	}
-
-	if(emitAttributes)
-	{
-		AppendAnnotations(tree, indentation_depth, expanded_whitespace, result);
-		AppendComments(tree, indentation_depth, expanded_whitespace, result);
-
-		if(tree->GetConcurrency() == true)
-			result.append("||");
-
-		//emit an @ to indicate that it needs to be translated into a map or is some other preevaluation
-		if(preevaluationNeeded)
-		{
-			result.push_back('@');
-			preevaluationNeeded = false;
-		}
-	}
-
-	//check if it's an immediate/variable before deciding whether to surround with parenthesis
-	EvaluableNodeType tree_type = tree->GetType();
-	if(IsEvaluableNodeTypeTerminalNode(tree_type))
-	{
-		switch(tree_type)
-		{
-		case ENT_NULL:
-			result.append(".null");
-			break;
-		case ENT_BOOL:
-			result.append(tree->GetBoolValueReference() ? ".true" : ".false");
-			break;
-		case ENT_NUMBER:
-			result.append(StringManipulation::NumberToString(tree->GetNumberValueReference()));
-			break;
-		case ENT_STRING:
-		{
-			auto sid = tree->GetStringIDReference();
-			if(sid == string_intern_pool.NOT_A_STRING_ID)
-			{
-				result.append(".null");
-			}
-			else //legitimate string
-			{
-				result.push_back('"');
-
-				auto s = tree->GetStringView();
-				if(result.size() + s.size() > maxLength)
-					return;
-
-				if(NeedsBackslashify(s))
-					result.append(Backslashify(s));
-				else
-					result.append(s);
-
-				result.push_back('"');
-			}
-			break;
-		}
-		case ENT_SYMBOL:
-		{
-			auto s = tree->GetStringView();
-			if(result.size() + s.size() > maxLength)
-				return;
-			result.append(s);
-			break;
-		}
-		default:
-			break;
-		}
-		if(expanded_whitespace)
-			result.append("\r\n");
-	}
-	else
-	{
-		//emit opcode
-		if(tree_type == ENT_LIST)
-		{
-			result.push_back('[');
-		}
-		else if(tree_type == ENT_ASSOC)
-		{
-			result.push_back('{');
-		}
-		else
-		{
-			result.push_back('(');
-			result.append(GetStringFromEvaluableNodeType(tree_type));
-		}
-
-		//decide whether to expand whitespace of child nodes or write all on the same line
-		bool recurse_expanded_whitespace = expanded_whitespace;
-		if(expanded_whitespace)
-		{
-			//if small enough, just inline
-			auto &ocn = tree->GetOrderedChildNodes();
-			auto mcn = tree->GetMappedChildNodesView();
-
-			//need to double count mapped child nodes because of keys
-			size_t num_child_nodes = ocn.size() + 2 * mcn.size();
-			if(num_child_nodes == 0)
-			{
-				recurse_expanded_whitespace = false;
-			}
-			else if(num_child_nodes <= 6 && num_child_nodes + indentation_depth <= 14)
-			{
-				//make sure all child nodes are leaf nodes and have no metadata
-				bool all_leaf_nodes = true;
-				for(auto cn : ocn)
-				{
-					if(cn != nullptr && (cn->GetNumChildNodes() > 0
-						|| cn->HasComments() || cn->HasAnnotations()))
-					{
-						all_leaf_nodes = false;
-						break;
-					}
-				}
-
-				for(auto &cn : mcn | std::views::values)
-				{
-					//need to count the additional node for the string index
-					if(cn != nullptr && (cn->GetNumChildNodes() > 0
-						|| cn->HasComments() || cn->HasAnnotations()))
-					{
-						all_leaf_nodes = false;
-						break;
-					}
-				}
-
-				if(all_leaf_nodes)
-					recurse_expanded_whitespace = false;
-			}
-
-			//if expanding out further, add extra whitespace
-			if(recurse_expanded_whitespace)
-				result.append("\r\n");
-		}
-
-		if(tree->IsAssociativeArray())
-		{
-			auto tree_mcn = tree->GetMappedChildNodesViewOnAssoc();
-			bool initial_space = (tree_type != ENT_LIST && tree_type != ENT_ASSOC);
-			if(!sortKeys)
-			{
-				for(auto &[k_id, k] : tree_mcn)
-				{
-					AppendAssocKeyValuePair(k_id, k, tree, recurse_expanded_whitespace, indentation_depth + 1, initial_space);
-					initial_space = true;
-				}
-			}
-			else //sortKeys
-			{
-				std::vector<StringInternPool::StringID> key_sids;
-				key_sids.reserve(tree_mcn.size());
-				for(auto &k_id : tree_mcn | std::views::keys)
-					key_sids.push_back(k_id);
-
-				std::sort(begin(key_sids), end(key_sids), StringIDNaturalCompareSort);
-
-				for(auto &key_sid : key_sids)
-				{
-					auto k = tree_mcn.find(key_sid);
-					AppendAssocKeyValuePair(k->first, k->second, tree, recurse_expanded_whitespace, indentation_depth + 1, initial_space);
-					initial_space = true;
-				}
-			}
-		}
-		else if(tree->IsOrderedArray())
-		{
-			auto &tree_ocn = tree->GetOrderedChildNodesReference();
-			if(sortKeys
-				&& (GetChildNodeStructureType(tree_type) == OpcodeDetails::ChildNodeStructureType::UNORDERED
-					|| GetChildNodeStructureType(tree_type)
-					== OpcodeDetails::ChildNodeStructureType::ONE_POSITION_THEN_UNORDERED_OR_ONE_UNORDERED))
-			{
-				size_t starting_index = 0;
-				if(GetChildNodeStructureType(tree_type) == OpcodeDetails::ChildNodeStructureType::ONE_POSITION_THEN_UNORDERED_OR_ONE_UNORDERED)
-					starting_index = 1;
-
-				std::vector<std::string> unordered_code;
-				unordered_code.reserve(tree_ocn.size());
-
-				//move current code out to reuse result buffer
-				std::string previous_code;
-				std::swap(previous_code, result);
-
-				for(size_t i = 0; i < tree_ocn.size(); i++)
-				{
-					if(recurse_expanded_whitespace)
-					{
-						Unparse(tree_ocn[i], tree, true, indentation_depth + 1, true);
-					}
-					else //not expanded whitespace
-					{
-						//always insert a space since there's a keyword for the opcode
-						result.push_back(' ');
-						Unparse(tree_ocn[i], tree, false, indentation_depth + 1, true);
-					}
-
-					//move results into unordered_code
-					unordered_code.emplace_back(std::move(result));
-				}
-
-				//move current code back in
-				std::swap(previous_code, result);
-
-				//clamp in case there are fewer child nodes than leading positional parameters
-				std::stable_sort(begin(unordered_code) + std::min(starting_index, unordered_code.size()),
-					end(unordered_code), StringManipulation::StringNaturalCompareSort);
-				for(auto &uc : unordered_code)
-					result.append(uc);
-			}
-			else //normal ordered child nodes
-			{
-				bool type_with_special_delimiter = (tree_type != ENT_LIST && tree_type != ENT_ASSOC);
-
-				if(recurse_expanded_whitespace)
-				{
-					for(auto &e : tree_ocn)
-						Unparse(e, tree, true, indentation_depth + 1, true);
-				}
-				else //not expanded whitespace
-				{
-					for(size_t i = 0; i < tree_ocn.size(); i++)
-					{
-						//if not the first or if it's not a type with a special delimiter, insert a space
-						if(i > 0 || type_with_special_delimiter)
-							result.push_back(' ');
-						Unparse(tree_ocn[i], tree, false, indentation_depth + 1, true);
-					}
-				}
-			}
-		}
-
-		if(transaction && tree == topNode)
-		{
-			//end of opening transactional; emit a space to ensure things don't get improperly joined
-			result.push_back(' ');
-		}
-		else //close off node
-		{
-			//add closing parenthesis
-			if(expanded_whitespace)
-			{
-				//indent if appropriate
-				if(recurse_expanded_whitespace)
-				{
-					for(size_t i = 0; i < indentation_depth; i++)
-						result.push_back(indentationCharacter);
-				}
-
-				if(tree_type == ENT_LIST)
-					result.push_back(']');
-				else if(tree_type == ENT_ASSOC)
-					result.push_back('}');
-				else
-					result.push_back(')');
-
-				result.push_back('\r');
-				result.push_back('\n');
-			}
-			else
-			{
-				if(tree_type == ENT_LIST)
-					result.push_back(']');
-				else if(tree_type == ENT_ASSOC)
-					result.push_back('}');
-				else
-					result.push_back(')');
-			}
-		}
-	}
-}
-
-EvaluableNode *Unparser::GetCodeForPathToSharedNodeFromParentAToParentB(
-	EvaluableNodeManager &enm, EvaluableNode *shared_node, EvaluableNode *a_parent, EvaluableNode *b_parent)
-{
-	if(shared_node == nullptr || a_parent == nullptr || b_parent == nullptr)
-		return nullptr;
-
-	//find all parent nodes of shared_node to find where b_parent links up, along with depth counts
-	EvaluableNode::ReferenceCountType a_parent_nodes;
-	size_t a_ancestor_depth = 1;
-	while(a_parent != nullptr && a_parent_nodes.emplace(a_parent, a_ancestor_depth++).second == true)
-		a_parent = parentNodes[a_parent];
-
-	//restart at a depth of 1 in case something goes wrong
-	a_ancestor_depth = 1;
-	//keep track of nodes visited to make sure there's no cycle
-	EvaluableNode::ReferenceSetType b_nodes_visited;
-	//ids to traverse along the path
-	EvaluableNode::OrderedType b_path_nodes;
-	//the current node from path lowest_common_node
-	EvaluableNode *lowest_common_node = shared_node;
-	while(b_nodes_visited.insert(b_parent).second == true) //make sure not visited yet
-	{
-		//stop if found common parent node
-		if(auto a_entry = a_parent_nodes.find(lowest_common_node); a_entry != end(a_parent_nodes))
-		{
-			a_ancestor_depth = a_entry->second;
-			break;
-		}
-
-		//could not find a common ancestor, so error out
-		if(lowest_common_node == nullptr) [[unlikely]]
-		{
-		#ifdef AMALGAM_FAST_MEMORY_INTEGRITY
-			AmlgAssert(false);
-		#endif
-			return nullptr;
-		}
-
-		//each kind of child nodes
-		if(b_parent->IsAssociativeArray())
-		{
-			StringInternPool::StringID key_id = StringInternPool::NOT_A_STRING_ID;
-			auto bp_mcn = b_parent->GetMappedChildNodesViewOnAssoc();
-			if(!sortKeys)
-			{
-				//look up which key corresponds to the value
-				for(auto &[s_id, s] : bp_mcn)
-				{
-					if(s == lowest_common_node)
-					{
-						key_id = s_id;
-						break;
-					}
-				}
-			}
-			else //sortKeys
-			{
-				std::vector<StringInternPool::StringID> key_sids;
-				key_sids.reserve(bp_mcn.size());
-				for(auto &k_id : bp_mcn | std::views::keys)
-					key_sids.push_back(k_id);
-
-				std::sort(begin(key_sids), end(key_sids), StringIDNaturalCompareSort);
-
-				for(auto &key_sid : key_sids)
-				{
-					auto k = bp_mcn.find(key_sid);
-					if(k->second == lowest_common_node)
-					{
-						key_id = k->first;
-						break;
-					}
-				}
-			}
-
-			b_path_nodes.insert(begin(b_path_nodes), ParseFromKeyStringId(key_id, &enm));
-		}
-		else if(b_parent->IsOrderedArray())
-		{
-			auto &bp_ocn = b_parent->GetOrderedChildNodesReference();
-			const auto &found = std::find(begin(bp_ocn), end(bp_ocn), lowest_common_node);
-			auto index = std::distance(begin(bp_ocn), found);
-			b_path_nodes.insert(begin(b_path_nodes), enm.AllocNode(static_cast<double>(index)));
-		}
-		else //didn't work... odd/error condition
-		{
-		#ifdef AMALGAM_FAST_MEMORY_INTEGRITY
-			AmlgAssert(false);
-		#endif
-			return nullptr;
-		}
-
-		lowest_common_node = b_parent;
-		b_parent = parentNodes[lowest_common_node];
-	}
-
-	//build code to get the reference
-	EvaluableNode *target = enm.AllocNode(ENT_TARGET);
-
-	//walk_path can either be an individual index or a list of indices to traverse
-	EvaluableNode *walk_path = nullptr;
-	if(b_path_nodes.size() == 1)
-		walk_path = b_path_nodes[0];
-	else
-		walk_path = enm.AllocNode(b_path_nodes, false, true);
-
-	//can't shortcut to use top node when accumulating a transaction or it may get assigned
-	// to the incorrect node
-	if(!transaction && lowest_common_node == topNode)
-		target->AppendOrderedChildNode(enm.AllocNode(true));
-	else
-		target->AppendOrderedChildNode(enm.AllocNode(static_cast<double>(a_ancestor_depth)));
-
-	if(b_path_nodes.size() > 0)
-		target->AppendOrderedChildNode(walk_path);
-
-	return target;
-}
-
-
-
-void Unparser::AppendComments(EvaluableNode *n, size_t indentation_depth, bool pretty, std::string &to_append)
-{
-	auto comment_lines = StringManipulation::SplitByLines(n->GetCommentsString());
-
-#ifdef DEBUG_PARSER_PRINT_FLAGS
-	//prints out extra comments for debugging
-	if(n->GetIsIdempotent() || n->GetNeedCycleCheck())
-	{
-		if(indentation_depth > 0 && pretty)
-			AppendNewlineWithIndentation(to_append, indentation_depth, pretty);
-
-		//add comment sign
-		to_append.push_back(';');
-		if(n->GetIsIdempotent())
-			to_append.append("idempotent ");
-		if(n->GetNeedCycleCheck())
-			to_append.append("need_cycle_check ");
-
-		if(pretty)
-			AppendNewlineWithIndentation(to_append, indentation_depth, pretty);
-		else //need to end a comment with a newline even if not pretty
-			to_append.append("\r\n");
-	}
-#endif
-
-	if(comment_lines.size() == 0)
-		return;
-
-	//if not start of file, make sure there's an extra newline before the comments
-	if(indentation_depth > 0 && pretty)
-		AppendNewlineWithIndentation(to_append, indentation_depth, pretty);
-
-	for(auto &comment : comment_lines)
-	{
-		//add comment sign
-		to_append.push_back(';');
-		to_append.append(comment);
-
-		if(pretty)
-			AppendNewlineWithIndentation(to_append, indentation_depth, pretty);
-		else //need to end a comment with a newline even if not pretty
-			to_append.append("\r\n");
-	}
-}
-
-void Unparser::AppendAnnotations(EvaluableNode *n, size_t indentation_depth, bool pretty, std::string &to_append)
-{
-	auto annotations_lines = StringManipulation::SplitByLines(n->GetAnnotationsString());
-
-	if(annotations_lines.size() == 0)
-		return;
-
-	//if not start of file, make sure there's an extra newline before the comments
-	if(indentation_depth > 0 && pretty)
-		AppendNewlineWithIndentation(to_append, indentation_depth, pretty);
-
-	for(auto &annotation : annotations_lines)
-	{
-		//add annotation sign
-		to_append.push_back('#');
-		to_append.append(annotation);
-
-		if(pretty)
-			AppendNewlineWithIndentation(to_append, indentation_depth, pretty);
-		else //need to end a comment with a newline even if not pretty
-			to_append.append("\r\n");
-	}
-}
-
-void Unparser::AppendAssocKeyValuePair(StringInternPool::StringID key_sid, EvaluableNode *n, EvaluableNode *parent,
-	bool expanded_whitespace, size_t indentation_depth, bool need_initial_space)
-{
-	if(expanded_whitespace)
-	{
-		for(size_t i = 0; i < indentation_depth; i++)
-			result.push_back(indentationCharacter);
-	}
-	else if(need_initial_space)
-	{
-		result.push_back(' ');
-	}
-
-	if(key_sid == string_intern_pool.NOT_A_STRING_ID)
-	{
-		result.append(".null");
-	}
-	else
-	{
-		auto key_str = string_intern_pool.GetStringViewFromID(key_sid);
-
-		if(!DoesStringNeedUnparsingToKey(key_str))
-		{
-			//surround in quotes only if needed
-			if(HasCharactersBeyondIdentifier(key_str))
-			{
-				result.push_back('"');
-				result.append(Backslashify(key_str));
-				result.push_back('"');
-			}
-			else
-			{
-				result.append(key_str);
-			}
-		}
-		else //raw code
-		{
-			//skip the 0 character at the beginning
-			std::string_view code_string(key_str.data() + 1, key_str.size() - 1);
-			result.append(code_string);
-		}
-	}
-
-	//space between key and value
-	result.push_back(' ');
-
-	Unparse(n, parent, expanded_whitespace, indentation_depth + 1, false);
-}
-
 Parser::Parser()
 {
 	pos = 0;
@@ -1633,6 +1074,562 @@ void Parser::PreevaluateNodes(EvaluableNode *&top_node)
 		if(top_node != nullptr)
 			EvaluableNodeManager::UpdateIdempotencyFlagsForNonCyclicNodeTree(top_node);
 	}
+}
+
+void Unparser::Unparse(EvaluableNode *tree, EvaluableNode *parent, bool expanded_whitespace,
+	size_t indentation_depth, bool need_initial_indent)
+{
+#ifdef AMALGAM_FAST_MEMORY_INTEGRITY
+	AmlgAssert(!(upd.cycleFree && tree != nullptr && tree->GetNeedCycleCheck()));
+#endif
+
+	if(result.size() > maxLength) [[unlikely]]
+		return;
+
+	//if need to check for circular references,
+	// can skip if nullptr, as the code below this will handle nullptr and apply appropriate spacing
+	if(!cycleFree && tree != nullptr)
+	{
+		//keep track of what was visited
+		auto [dest_node_with_parent, inserted] = parentNodes.emplace(tree, parent);
+
+		//if code already referenced, then print path to it
+		if(!inserted)
+		{
+			preevaluationNeeded = true;
+
+			EvaluableNodeManager enm;
+			EvaluableNode *code_to_print = GetCodeForPathToSharedNodeFromParentAToParentB(enm,
+				tree, parent, dest_node_with_parent->second);
+			//unparse the path using a new set of parentNodes as to not pollute the one currently being unparsed
+			EvaluableNode::ReferenceAssocType references;
+			std::swap(parentNodes, references);
+			Unparse(code_to_print, nullptr, expanded_whitespace, indentation_depth, need_initial_indent);
+			std::swap(parentNodes, references);	//put the old parentNodes back
+			//don't free code_to_print, but let enm's destructor clean it up
+
+			return;
+		}
+	}
+
+	//add indentation
+	if(expanded_whitespace && need_initial_indent)
+	{
+		for(size_t i = 0; i < indentation_depth; i++)
+			result.push_back(indentationCharacter);
+	}
+
+	if(tree == nullptr)
+	{
+		result.append(expanded_whitespace ? ".null\r\n" : ".null");
+		return;
+	}
+
+	if(emitAttributes)
+	{
+		AppendAnnotations(tree, indentation_depth, expanded_whitespace);
+		AppendComments(tree, indentation_depth, expanded_whitespace);
+
+		if(tree->GetConcurrency() == true)
+			result.append("||");
+
+		//emit an @ to indicate that it needs to be translated into a map or is some other preevaluation
+		if(preevaluationNeeded)
+		{
+			result.push_back('@');
+			preevaluationNeeded = false;
+		}
+	}
+
+	//check if it's an immediate/variable before deciding whether to surround with parenthesis
+	EvaluableNodeType tree_type = tree->GetType();
+	if(IsEvaluableNodeTypeTerminalNode(tree_type))
+	{
+		switch(tree_type)
+		{
+		case ENT_NULL:
+			result.append(".null");
+			break;
+		case ENT_BOOL:
+			result.append(tree->GetBoolValueReference() ? ".true" : ".false");
+			break;
+		case ENT_NUMBER:
+			result.append(StringManipulation::NumberToString(tree->GetNumberValueReference()));
+			break;
+		case ENT_STRING:
+		{
+			auto sid = tree->GetStringIDReference();
+			if(sid == string_intern_pool.NOT_A_STRING_ID)
+			{
+				result.append(".null");
+			}
+			else //legitimate string
+			{
+				result.push_back('"');
+
+				auto s = tree->GetStringView();
+				if(result.size() + s.size() > maxLength)
+					return;
+
+				if(NeedsBackslashify(s))
+					result.append(Backslashify(s));
+				else
+					result.append(s);
+
+				result.push_back('"');
+			}
+			break;
+		}
+		case ENT_SYMBOL:
+		{
+			auto s = tree->GetStringView();
+			if(result.size() + s.size() > maxLength)
+				return;
+			result.append(s);
+			break;
+		}
+		default:
+			break;
+		}
+		if(expanded_whitespace)
+			result.append("\r\n");
+	}
+	else
+	{
+		//emit opcode
+		if(tree_type == ENT_LIST)
+		{
+			result.push_back('[');
+		}
+		else if(tree_type == ENT_ASSOC)
+		{
+			result.push_back('{');
+		}
+		else
+		{
+			result.push_back('(');
+			result.append(GetStringFromEvaluableNodeType(tree_type));
+		}
+
+		//decide whether to expand whitespace of child nodes or write all on the same line
+		bool recurse_expanded_whitespace = expanded_whitespace;
+		if(expanded_whitespace)
+		{
+			//if small enough, just inline
+			auto &ocn = tree->GetOrderedChildNodes();
+			auto mcn = tree->GetMappedChildNodesView();
+
+			//need to double count mapped child nodes because of keys
+			size_t num_child_nodes = ocn.size() + 2 * mcn.size();
+			if(num_child_nodes == 0)
+			{
+				recurse_expanded_whitespace = false;
+			}
+			else if(num_child_nodes <= 6 && num_child_nodes + indentation_depth <= 14)
+			{
+				//make sure all child nodes are leaf nodes and have no metadata
+				bool all_leaf_nodes = true;
+				for(auto cn : ocn)
+				{
+					if(cn != nullptr && (cn->GetNumChildNodes() > 0
+						|| cn->HasComments() || cn->HasAnnotations()))
+					{
+						all_leaf_nodes = false;
+						break;
+					}
+				}
+
+				for(auto &cn : mcn | std::views::values)
+				{
+					//need to count the additional node for the string index
+					if(cn != nullptr && (cn->GetNumChildNodes() > 0
+						|| cn->HasComments() || cn->HasAnnotations()))
+					{
+						all_leaf_nodes = false;
+						break;
+					}
+				}
+
+				if(all_leaf_nodes)
+					recurse_expanded_whitespace = false;
+			}
+
+			//if expanding out further, add extra whitespace
+			if(recurse_expanded_whitespace)
+				result.append("\r\n");
+		}
+
+		if(tree->IsAssociativeArray())
+		{
+			auto tree_mcn = tree->GetMappedChildNodesViewOnAssoc();
+			bool initial_space = (tree_type != ENT_LIST && tree_type != ENT_ASSOC);
+			if(!sortKeys)
+			{
+				for(auto &[k_id, k] : tree_mcn)
+				{
+					AppendAssocKeyValuePair(k_id, k, tree, recurse_expanded_whitespace, indentation_depth + 1, initial_space);
+					initial_space = true;
+				}
+			}
+			else //sortKeys
+			{
+				std::vector<StringInternPool::StringID> key_sids;
+				key_sids.reserve(tree_mcn.size());
+				for(auto &k_id : tree_mcn | std::views::keys)
+					key_sids.push_back(k_id);
+
+				std::sort(begin(key_sids), end(key_sids), StringIDNaturalCompareSort);
+
+				for(auto &key_sid : key_sids)
+				{
+					auto k = tree_mcn.find(key_sid);
+					AppendAssocKeyValuePair(k->first, k->second, tree, recurse_expanded_whitespace, indentation_depth + 1, initial_space);
+					initial_space = true;
+				}
+			}
+		}
+		else if(tree->IsOrderedArray())
+		{
+			auto &tree_ocn = tree->GetOrderedChildNodesReference();
+			if(sortKeys
+				&& (GetChildNodeStructureType(tree_type) == OpcodeDetails::ChildNodeStructureType::UNORDERED
+					|| GetChildNodeStructureType(tree_type)
+					== OpcodeDetails::ChildNodeStructureType::ONE_POSITION_THEN_UNORDERED_OR_ONE_UNORDERED))
+			{
+				size_t starting_index = 0;
+				if(GetChildNodeStructureType(tree_type) == OpcodeDetails::ChildNodeStructureType::ONE_POSITION_THEN_UNORDERED_OR_ONE_UNORDERED)
+					starting_index = 1;
+
+				std::vector<std::string> unordered_code;
+				unordered_code.reserve(tree_ocn.size());
+
+				//move current code out to reuse result buffer
+				std::string previous_code;
+				std::swap(previous_code, result);
+
+				for(size_t i = 0; i < tree_ocn.size(); i++)
+				{
+					if(recurse_expanded_whitespace)
+					{
+						Unparse(tree_ocn[i], tree, true, indentation_depth + 1, true);
+					}
+					else //not expanded whitespace
+					{
+						//always insert a space since there's a keyword for the opcode
+						result.push_back(' ');
+						Unparse(tree_ocn[i], tree, false, indentation_depth + 1, true);
+					}
+
+					//move results into unordered_code
+					unordered_code.emplace_back(std::move(result));
+				}
+
+				//move current code back in
+				std::swap(previous_code, result);
+
+				//clamp in case there are fewer child nodes than leading positional parameters
+				std::stable_sort(begin(unordered_code) + std::min(starting_index, unordered_code.size()),
+					end(unordered_code), StringManipulation::StringNaturalCompareSort);
+				for(auto &uc : unordered_code)
+					result.append(uc);
+			}
+			else //normal ordered child nodes
+			{
+				bool type_with_special_delimiter = (tree_type != ENT_LIST && tree_type != ENT_ASSOC);
+
+				if(recurse_expanded_whitespace)
+				{
+					for(auto &e : tree_ocn)
+						Unparse(e, tree, true, indentation_depth + 1, true);
+				}
+				else //not expanded whitespace
+				{
+					for(size_t i = 0; i < tree_ocn.size(); i++)
+					{
+						//if not the first or if it's not a type with a special delimiter, insert a space
+						if(i > 0 || type_with_special_delimiter)
+							result.push_back(' ');
+						Unparse(tree_ocn[i], tree, false, indentation_depth + 1, true);
+					}
+				}
+			}
+		}
+
+		if(transaction && tree == topNode)
+		{
+			//end of opening transactional; emit a space to ensure things don't get improperly joined
+			result.push_back(' ');
+		}
+		else //close off node
+		{
+			//add closing parenthesis
+			if(expanded_whitespace)
+			{
+				//indent if appropriate
+				if(recurse_expanded_whitespace)
+				{
+					for(size_t i = 0; i < indentation_depth; i++)
+						result.push_back(indentationCharacter);
+				}
+
+				if(tree_type == ENT_LIST)
+					result.push_back(']');
+				else if(tree_type == ENT_ASSOC)
+					result.push_back('}');
+				else
+					result.push_back(')');
+
+				result.push_back('\r');
+				result.push_back('\n');
+			}
+			else
+			{
+				if(tree_type == ENT_LIST)
+					result.push_back(']');
+				else if(tree_type == ENT_ASSOC)
+					result.push_back('}');
+				else
+					result.push_back(')');
+			}
+		}
+	}
+}
+
+EvaluableNode *Unparser::GetCodeForPathToSharedNodeFromParentAToParentB(
+	EvaluableNodeManager &enm, EvaluableNode *shared_node, EvaluableNode *a_parent, EvaluableNode *b_parent)
+{
+	if(shared_node == nullptr || a_parent == nullptr || b_parent == nullptr)
+		return nullptr;
+
+	//find all parent nodes of shared_node to find where b_parent links up, along with depth counts
+	EvaluableNode::ReferenceCountType a_parent_nodes;
+	size_t a_ancestor_depth = 1;
+	while(a_parent != nullptr && a_parent_nodes.emplace(a_parent, a_ancestor_depth++).second == true)
+		a_parent = parentNodes[a_parent];
+
+	//restart at a depth of 1 in case something goes wrong
+	a_ancestor_depth = 1;
+	//keep track of nodes visited to make sure there's no cycle
+	EvaluableNode::ReferenceSetType b_nodes_visited;
+	//ids to traverse along the path
+	EvaluableNode::OrderedType b_path_nodes;
+	//the current node from path lowest_common_node
+	EvaluableNode *lowest_common_node = shared_node;
+	while(b_nodes_visited.insert(b_parent).second == true) //make sure not visited yet
+	{
+		//stop if found common parent node
+		if(auto a_entry = a_parent_nodes.find(lowest_common_node); a_entry != end(a_parent_nodes))
+		{
+			a_ancestor_depth = a_entry->second;
+			break;
+		}
+
+		//could not find a common ancestor, so error out
+		if(lowest_common_node == nullptr) [[unlikely]]
+		{
+		#ifdef AMALGAM_FAST_MEMORY_INTEGRITY
+			AmlgAssert(false);
+		#endif
+			return nullptr;
+		}
+
+		//each kind of child nodes
+		if(b_parent->IsAssociativeArray())
+		{
+			StringInternPool::StringID key_id = StringInternPool::NOT_A_STRING_ID;
+			auto bp_mcn = b_parent->GetMappedChildNodesViewOnAssoc();
+			if(!sortKeys)
+			{
+				//look up which key corresponds to the value
+				for(auto &[s_id, s] : bp_mcn)
+				{
+					if(s == lowest_common_node)
+					{
+						key_id = s_id;
+						break;
+					}
+				}
+			}
+			else //sortKeys
+			{
+				std::vector<StringInternPool::StringID> key_sids;
+				key_sids.reserve(bp_mcn.size());
+				for(auto &k_id : bp_mcn | std::views::keys)
+					key_sids.push_back(k_id);
+
+				std::sort(begin(key_sids), end(key_sids), StringIDNaturalCompareSort);
+
+				for(auto &key_sid : key_sids)
+				{
+					auto k = bp_mcn.find(key_sid);
+					if(k->second == lowest_common_node)
+					{
+						key_id = k->first;
+						break;
+					}
+				}
+			}
+
+			b_path_nodes.insert(begin(b_path_nodes), ParseFromKeyStringId(key_id, &enm));
+		}
+		else if(b_parent->IsOrderedArray())
+		{
+			auto &bp_ocn = b_parent->GetOrderedChildNodesReference();
+			const auto &found = std::find(begin(bp_ocn), end(bp_ocn), lowest_common_node);
+			auto index = std::distance(begin(bp_ocn), found);
+			b_path_nodes.insert(begin(b_path_nodes), enm.AllocNode(static_cast<double>(index)));
+		}
+		else //didn't work... odd/error condition
+		{
+		#ifdef AMALGAM_FAST_MEMORY_INTEGRITY
+			AmlgAssert(false);
+		#endif
+			return nullptr;
+		}
+
+		lowest_common_node = b_parent;
+		b_parent = parentNodes[lowest_common_node];
+	}
+
+	//build code to get the reference
+	EvaluableNode *target = enm.AllocNode(ENT_TARGET);
+
+	//walk_path can either be an individual index or a list of indices to traverse
+	EvaluableNode *walk_path = nullptr;
+	if(b_path_nodes.size() == 1)
+		walk_path = b_path_nodes[0];
+	else
+		walk_path = enm.AllocNode(b_path_nodes, false, true);
+
+	//can't shortcut to use top node when accumulating a transaction or it may get assigned
+	// to the incorrect node
+	if(!transaction && lowest_common_node == topNode)
+		target->AppendOrderedChildNode(enm.AllocNode(true));
+	else
+		target->AppendOrderedChildNode(enm.AllocNode(static_cast<double>(a_ancestor_depth)));
+
+	if(b_path_nodes.size() > 0)
+		target->AppendOrderedChildNode(walk_path);
+
+	return target;
+}
+
+void Unparser::AppendComments(EvaluableNode *n, size_t indentation_depth, bool pretty)
+{
+	auto comment_lines = StringManipulation::SplitByLines(n->GetCommentsString());
+
+#ifdef DEBUG_PARSER_PRINT_FLAGS
+	//prints out extra comments for debugging
+	if(n->GetIsIdempotent() || n->GetNeedCycleCheck())
+	{
+		if(indentation_depth > 0 && pretty)
+			AppendNewlineWithIndentation(result, indentation_depth, pretty);
+
+		//add comment sign
+		result.push_back(';');
+		if(n->GetIsIdempotent())
+			result.append("idempotent ");
+		if(n->GetNeedCycleCheck())
+			result.append("need_cycle_check ");
+
+		if(pretty)
+			AppendNewlineWithIndentation(result, indentation_depth, pretty);
+		else //need to end a comment with a newline even if not pretty
+			result.append("\r\n");
+	}
+#endif
+
+	if(comment_lines.size() == 0)
+		return;
+
+	//if not start of file, make sure there's an extra newline before the comments
+	if(indentation_depth > 0 && pretty)
+		AppendNewlineWithIndentation(result, indentation_depth, pretty);
+
+	for(auto &comment : comment_lines)
+	{
+		//add comment sign
+		result.push_back(';');
+		result.append(comment);
+
+		if(pretty)
+			AppendNewlineWithIndentation(result, indentation_depth, pretty);
+		else //need to end a comment with a newline even if not pretty
+			result.append("\r\n");
+	}
+}
+
+void Unparser::AppendAnnotations(EvaluableNode *n, size_t indentation_depth, bool pretty)
+{
+	auto annotations_lines = StringManipulation::SplitByLines(n->GetAnnotationsString());
+
+	if(annotations_lines.size() == 0)
+		return;
+
+	//if not start of file, make sure there's an extra newline before the comments
+	if(indentation_depth > 0 && pretty)
+		AppendNewlineWithIndentation(result, indentation_depth, pretty);
+
+	for(auto &annotation : annotations_lines)
+	{
+		//add annotation sign
+		result.push_back('#');
+		result.append(annotation);
+
+		if(pretty)
+			AppendNewlineWithIndentation(result, indentation_depth, pretty);
+		else //need to end a comment with a newline even if not pretty
+			result.append("\r\n");
+	}
+}
+
+void Unparser::AppendAssocKeyValuePair(StringInternPool::StringID key_sid, EvaluableNode *n, EvaluableNode *parent,
+	bool expanded_whitespace, size_t indentation_depth, bool need_initial_space)
+{
+	if(expanded_whitespace)
+	{
+		for(size_t i = 0; i < indentation_depth; i++)
+			result.push_back(indentationCharacter);
+	}
+	else if(need_initial_space)
+	{
+		result.push_back(' ');
+	}
+
+	if(key_sid == string_intern_pool.NOT_A_STRING_ID)
+	{
+		result.append(".null");
+	}
+	else
+	{
+		auto key_str = string_intern_pool.GetStringViewFromID(key_sid);
+
+		if(!DoesStringNeedUnparsingToKey(key_str))
+		{
+			//surround in quotes only if needed
+			if(HasCharactersBeyondIdentifier(key_str))
+			{
+				result.push_back('"');
+				result.append(Backslashify(key_str));
+				result.push_back('"');
+			}
+			else
+			{
+				result.append(key_str);
+			}
+		}
+		else //raw code
+		{
+			//skip the 0 character at the beginning
+			std::string_view code_string(key_str.data() + 1, key_str.size() - 1);
+			result.append(code_string);
+		}
+	}
+
+	//space between key and value
+	result.push_back(' ');
+
+	Unparse(n, parent, expanded_whitespace, indentation_depth + 1, false);
 }
 
 std::tuple<EvaluableNodeReference, std::vector<std::string>, size_t, bool>

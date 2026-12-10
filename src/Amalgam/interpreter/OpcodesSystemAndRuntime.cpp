@@ -386,7 +386,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_PRINT(EvaluableNode *en, E
 			else if(DoesEvaluableNodeTypeUseNumberData(cur->GetType()))
 				s = EvaluableNode::NumberToString(cur->GetNumberValueReference());
 			else //only print attributes if not debugSources
-				s = Parser::Unparse(cur, true, false, false);
+				s = EvaluableNodeParsing::Unparse(cur, true, false, false);
 
 			evaluableNodeManager->FreeNodeTreeIfPossible(cur);
 		}

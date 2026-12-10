@@ -207,7 +207,7 @@ EvaluableNode *GetTraversalPathListFromAToB(EvaluableNodeManager *enm, Evaluable
 				}
 			}
 
-			EvaluableNodeReference key_node = Parser::ParseFromKeyStringId(key_sid, enm);
+			EvaluableNodeReference key_node = EvaluableNodeParsing::ParseFromKeyStringId(key_sid, enm);
 			path_list->AppendOrderedChildNode(key_node);
 			path_list.UpdatePropertiesBasedOnAttachedNode(key_node);
 		}
@@ -454,7 +454,7 @@ EvaluableNodeReference AccumulateEvaluableNodeIntoEvaluableNode(EvaluableNodeRef
 
 				for(auto &[cn_id, cn] : variable_value_node->GetMappedChildNodesViewOnAssoc())
 				{
-					EvaluableNodeReference key_node = Parser::ParseFromKeyStringId(cn_id, enm);
+					EvaluableNodeReference key_node = EvaluableNodeParsing::ParseFromKeyStringId(cn_id, enm);
 					value_destination_node->AppendOrderedChildNode(key_node);
 					value_destination_node->AppendOrderedChildNode(cn);
 					value_destination_node.UpdatePropertiesBasedOnAttachedNode(key_node);
@@ -544,7 +544,7 @@ EvaluableNodeReference AccumulateEvaluableNodeIntoEvaluableNode(EvaluableNodeRef
 			new_list->ReserveOrderedChildNodes(value_destination_node->GetOrderedChildNodes().size() + 2 * vvn_mcn.size());
 			for(auto &[cn_id, cn] : vvn_mcn)
 			{
-				EvaluableNodeReference key_node = Parser::ParseFromKeyStringId(cn_id, enm);
+				EvaluableNodeReference key_node = EvaluableNodeParsing::ParseFromKeyStringId(cn_id, enm);
 				new_list->AppendOrderedChildNode(key_node);
 				new_list->AppendOrderedChildNode(cn);
 				new_list.UpdatePropertiesBasedOnAttachedNode(key_node);

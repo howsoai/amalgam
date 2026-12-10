@@ -1613,7 +1613,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_INDICES(EvaluableNode *en,
 		index_list_ocn.reserve(container_mcn.size());
 		for(auto &node_id : container_mcn | std::views::keys)
 		{
-			EvaluableNodeReference key_node = Parser::ParseFromKeyStringId(node_id, evaluableNodeManager);
+			EvaluableNodeReference key_node = EvaluableNodeParsing::ParseFromKeyStringId(node_id, evaluableNodeManager);
 			index_list_ocn.push_back(key_node);
 			index_list.UpdatePropertiesBasedOnAttachedNode(key_node);
 		}
@@ -1877,7 +1877,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_VALUES(EvaluableNode *en, 
 			{
 				for(auto &n : container->GetOrderedChildNodesReference())
 				{
-					std::string str_value = Parser::UnparseToKeyString(n);
+					std::string str_value = EvaluableNodeParsing::UnparseToKeyString(n);
 					if(values_in_existence.emplace(str_value).second)
 					{
 						result->AppendOrderedChildNode(n);
@@ -1893,7 +1893,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_VALUES(EvaluableNode *en, 
 			{
 				for(auto &cn : container->GetMappedChildNodesViewOnAssoc() | std::views::values)
 				{
-					std::string str_value = Parser::UnparseToKeyString(cn);
+					std::string str_value = EvaluableNodeParsing::UnparseToKeyString(cn);
 					if(values_in_existence.emplace(str_value).second)
 					{
 						result->AppendOrderedChildNode(cn);

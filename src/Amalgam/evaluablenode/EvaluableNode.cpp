@@ -144,7 +144,7 @@ double EvaluableNode::ToNumber(EvaluableNode *e, double value_if_null)
 std::string EvaluableNode::NumberToString(double value, bool key_string)
 {
 	if(key_string)
-		return Parser::UnparseNumberToKeyString(value);
+		return EvaluableNodeParsing::UnparseNumberToKeyString(value);
 	else
 		return StringManipulation::NumberToString(value);
 }
@@ -152,7 +152,7 @@ std::string EvaluableNode::NumberToString(double value, bool key_string)
 std::string EvaluableNode::NumberToString(size_t value, bool key_string)
 {
 	if(key_string)
-		return Parser::UnparseNumberToKeyString(value);
+		return EvaluableNodeParsing::UnparseNumberToKeyString(value);
 	return StringManipulation::NumberToString(value);
 }
 
@@ -160,7 +160,7 @@ StringInternPool::StringID EvaluableNode::NumberToStringIDIfExists(double value,
 {
 	std::string num_str;
 	if(key_string)
-		num_str = Parser::UnparseNumberToKeyString(value);
+		num_str = EvaluableNodeParsing::UnparseNumberToKeyString(value);
 	else
 		num_str = StringManipulation::NumberToString(value);
 
@@ -171,7 +171,7 @@ StringInternPool::StringID EvaluableNode::NumberToStringIDIfExists(size_t value,
 {
 	std::string num_str;
 	if(key_string)
-		num_str = Parser::UnparseNumberToKeyString(value);
+		num_str = EvaluableNodeParsing::UnparseNumberToKeyString(value);
 	else
 		num_str = StringManipulation::NumberToString(value);
 
@@ -181,7 +181,7 @@ StringInternPool::StringID EvaluableNode::NumberToStringIDIfExists(size_t value,
 std::string EvaluableNode::ToString(EvaluableNode *e, bool key_string)
 {
 	if(key_string)
-		return Parser::UnparseToKeyString(e);
+		return EvaluableNodeParsing::UnparseToKeyString(e);
 
 	if(EvaluableNode::IsNull(e))
 		return ".null";
@@ -192,7 +192,7 @@ std::string EvaluableNode::ToString(EvaluableNode *e, bool key_string)
 	if(e->GetType() == ENT_NUMBER)
 		return StringManipulation::NumberToString(e->GetNumberValueReference());
 
-	return Parser::Unparse(e, false, false, true);
+	return EvaluableNodeParsing::Unparse(e, false, false, true);
 }
 
 std::pair<bool, std::string> EvaluableNode::ToValidString(EvaluableNode *e)
@@ -206,7 +206,7 @@ std::pair<bool, std::string> EvaluableNode::ToValidString(EvaluableNode *e)
 	if(e->GetType() == ENT_NUMBER)
 		return {true, StringManipulation::NumberToString(e->GetNumberValueReference())};
 
-	return {true, Parser::Unparse(e, false, false, true)};
+	return {true, EvaluableNodeParsing::Unparse(e, false, false, true)};
 }
 
 std::pair<bool, StringInternPool::StringID> EvaluableNode::ToStringIDIfExists(EvaluableNode *e, bool key_string)
@@ -1320,7 +1320,7 @@ bool EvaluableNode::AreDeepEqualGivenShallowEqualAndNotImmediate(EvaluableNode *
 		unmatched_a_children.reserve(a_size - index);
 		for(size_t i = index; i < a_size; i++)
 		{
-			std::string a_unparsed = Parser::Unparse(a_ocn[i], false, false, true);
+			std::string a_unparsed = EvaluableNodeParsing::Unparse(a_ocn[i], false, false, true);
 			auto entry = unmatched_a_children.emplace(std::move(a_unparsed), 1);
 			//if already exists, increment
 			if(!entry.second)
@@ -1330,7 +1330,7 @@ bool EvaluableNode::AreDeepEqualGivenShallowEqualAndNotImmediate(EvaluableNode *
 		//for each of b's nodes, remove 
 		for(size_t i = index; i < a_size; i++)
 		{
-			std::string b_unparsed = Parser::Unparse(b_ocn[i], false, false, true);
+			std::string b_unparsed = EvaluableNodeParsing::Unparse(b_ocn[i], false, false, true);
 			auto found = unmatched_a_children.find(b_unparsed);
 			if(found == end(unmatched_a_children))
 				return false;
@@ -1611,9 +1611,9 @@ std::pair<bool, std::string> EvaluableNodeImmediateValueWithType::GetValueAsStri
 			return {true, std::string(nodeValue.code->GetStringView())};
 
 		if(key_string)
-			return {true, Parser::UnparseToKeyString(nodeValue.code)};
+			return {true, EvaluableNodeParsing::UnparseToKeyString(nodeValue.code)};
 		else
-			return {true, Parser::Unparse(nodeValue.code, false, false, true)};
+			return {true, EvaluableNodeParsing::Unparse(nodeValue.code, false, false, true)};
 	}
 
 	//nodeType is one of ENIVT_NOT_EXIST, ENIVT_NULL, ENIVT_NUMBER_INDIRECTION_INDEX

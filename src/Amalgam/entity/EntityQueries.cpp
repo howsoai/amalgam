@@ -71,7 +71,7 @@ EvaluableNodeReference EntityQueries::ComputeMode(const EntityQuery &query,
 
 	if(!found)
 		return EvaluableNodeReference::Null();
-	return Parser::ParseFromKeyString(mode, enm);
+	return EvaluableNodeParsing::ParseFromKeyString(mode, enm);
 }
 
 OrderedHashMap<StringInternPool::StringID, double> EntityQueries::ComputeValueMasses(const EntityQuery &query,

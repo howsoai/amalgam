@@ -532,7 +532,7 @@ inline static bool GetValueFromIter(EvaluableNode::AssocRef::iterator iter, doub
 
 inline static bool GetValueFromIter(EvaluableNode::AssocRef::iterator iter, std::string &value)
 {
-	value = Parser::UnparseToKeyString(iter->second);
+	value = EvaluableNodeParsing::UnparseToKeyString(iter->second);
 	return true;
 };
 
@@ -550,7 +550,7 @@ inline static bool GetValueFromIndex(EvaluableNode::OrderedType &ocn, size_t i, 
 	if(i >= ocn.size())
 		return false;
 
-	value = Parser::UnparseToKeyString(ocn[i]);
+	value = EvaluableNodeParsing::UnparseToKeyString(ocn[i]);
 	return true;
 };
 
@@ -572,14 +572,14 @@ inline static bool GetValueFromWeightsIter(EvaluableNode::AssocRef values_mcn,
 	if(entry == end(values_mcn))
 		return false;
 
-	value = Parser::UnparseToKeyString(entry->second);
+	value = EvaluableNodeParsing::UnparseToKeyString(entry->second);
 	return true;
 };
 
 inline static bool GetValueFromWeightsIter(EvaluableNode::OrderedType &values_ocn,
 	EvaluableNode::AssocRef::iterator iter, double &value)
 {
-	double index_double = Parser::ParseNumberFromKeyStringId(iter->first);
+	double index_double = EvaluableNodeParsing::ParseNumberFromKeyStringId(iter->first);
 	if(FastIsNaN(index_double))
 		return false;
 	size_t index = static_cast<size_t>(index_double);
@@ -593,14 +593,14 @@ inline static bool GetValueFromWeightsIter(EvaluableNode::OrderedType &values_oc
 inline static bool GetValueFromWeightsIter(EvaluableNode::OrderedType &values_ocn,
 	EvaluableNode::AssocRef::iterator iter, std::string &value)
 {
-	double index_double = Parser::ParseNumberFromKeyStringId(iter->first);
+	double index_double = EvaluableNodeParsing::ParseNumberFromKeyStringId(iter->first);
 	if(FastIsNaN(index_double))
 		return false;
 	size_t index = static_cast<size_t>(index_double);
 	if(index >= values_ocn.size())
 		return false;
 
-	value = Parser::UnparseToKeyString(values_ocn[index]);
+	value = EvaluableNodeParsing::UnparseToKeyString(values_ocn[index]);
 	return true;
 };
 
@@ -630,7 +630,7 @@ inline static bool GetValueFromWeightsIndex(EvaluableNode::AssocRef values_mcn,
 	if(entry == end(values_mcn))
 		return false;
 
-	value = Parser::UnparseToKeyString(entry->second);
+	value = EvaluableNodeParsing::UnparseToKeyString(entry->second);
 	return true;
 };
 
@@ -715,7 +715,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MODE(EvaluableNode *en, Ev
 	if(!found)
 		return EvaluableNodeReference::Null();
 
-	return Parser::ParseFromKeyString(unparsed_result, evaluableNodeManager);
+	return EvaluableNodeParsing::ParseFromKeyString(unparsed_result, evaluableNodeManager);
 }
 
 static OpcodeInitializer _ENT_QUANTILE(ENT_QUANTILE, &Interpreter::InterpretNode_ENT_QUANTILE, []() {

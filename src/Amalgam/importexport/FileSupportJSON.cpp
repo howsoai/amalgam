@@ -154,9 +154,9 @@ bool EvaluableNodeToJsonStringRecurse(EvaluableNode *en, std::string &json_str, 
 				else
 					first_cn = false;
 
-				if(Parser::DoesStringIdNeedUnparsingToKey(cn_id))
+				if(EvaluableNodeParsing::DoesStringIdNeedUnparsingToKey(cn_id))
 				{
-					auto str_view = Parser::GetUnparseStringFromKey(cn_id);
+					auto str_view = EvaluableNodeParsing::GetUnparseStringFromKey(cn_id);
 					EscapeAndAppendStringToJsonString(str_view, json_str);
 				}
 				else //just use the string directly by reference (without making a copy)
@@ -192,9 +192,9 @@ bool EvaluableNodeToJsonStringRecurse(EvaluableNode *en, std::string &json_str, 
 				if(i > 0)
 					json_str += ',';
 
-				if(Parser::DoesStringIdNeedUnparsingToKey(key_sids[i]))
+				if(EvaluableNodeParsing::DoesStringIdNeedUnparsingToKey(key_sids[i]))
 				{
-					auto str_view = Parser::GetUnparseStringFromKey(key_sids[i]);
+					auto str_view = EvaluableNodeParsing::GetUnparseStringFromKey(key_sids[i]);
 					EscapeAndAppendStringToJsonString(str_view, json_str);
 				}
 				else //just use the string directly by reference (without making a copy)

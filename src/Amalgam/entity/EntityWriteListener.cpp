@@ -296,7 +296,7 @@ void EntityWriteListener::LogNewEntry(EvaluableNode *new_entry, bool flush)
 		if(huffmanTree == nullptr)
 		{
 			//one extra indentation if pretty because already have the seq or declare
-			*logFile << Parser::Unparse(new_entry, pretty, true, sortKeys, false, pretty ? 1 : 0);
+			*logFile << EvaluableNodeParsing::Unparse(new_entry, pretty, true, sortKeys, false, pretty ? 1 : 0);
 
 			//append a new line if not already appended
 			if(!pretty)
@@ -305,7 +305,7 @@ void EntityWriteListener::LogNewEntry(EvaluableNode *new_entry, bool flush)
 		else
 		{
 			//one extra indentation if pretty because already have the seq or declare
-			std::string new_code = Parser::Unparse(new_entry, pretty, true, sortKeys, false, pretty ? 1 : 0);
+			std::string new_code = EvaluableNodeParsing::Unparse(new_entry, pretty, true, sortKeys, false, pretty ? 1 : 0);
 
 			//append a new line if not already appended
 			if(!pretty)

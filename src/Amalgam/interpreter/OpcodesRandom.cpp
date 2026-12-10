@@ -242,7 +242,7 @@ static EvaluableNodeReference GenerateRandomValueBasedOnRandParam(EvaluableNodeR
 		{
 			auto mcn = param->GetMappedChildNodesViewOnAssoc();
 			StringInternPool::StringID id_selected = GetRandomWeightedKey(mcn, random_stream, true);
-			return Parser::ParseFromKeyStringId(id_selected, interpreter->evaluableNodeManager);
+			return EvaluableNodeParsing::ParseFromKeyStringId(id_selected, interpreter->evaluableNodeManager);
 		}
 		else if(param->IsOrderedArray())
 		{
@@ -332,7 +332,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_RAND(EvaluableNode *en, Ev
 			for(size_t i = 0; i < number_to_generate; i++)
 			{
 				StringInternPool::StringID selected_sid = GetRandomWeightedKey(assoc, randomStream, true);
-				EvaluableNodeReference selected_value = Parser::ParseFromKeyStringId(selected_sid, evaluableNodeManager);
+				EvaluableNodeReference selected_value = EvaluableNodeParsing::ParseFromKeyStringId(selected_sid, evaluableNodeManager);
 				retval_ocn.push_back(selected_value);
 				retval.UpdatePropertiesBasedOnAttachedNode(selected_value, i == 0);
 
@@ -406,7 +406,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_RAND(EvaluableNode *en, Ev
 			EvaluableNode::AssocRef, EvaluableNodeAsDouble> wdrst(mcn, false);
 		for(size_t i = 0; i < number_to_generate; i++)
 		{
-			EvaluableNodeReference rand_value(Parser::ParseFromKeyStringId(wdrst.WeightedDiscreteRand(randomStream), evaluableNodeManager));
+			EvaluableNodeReference rand_value(EvaluableNodeParsing::ParseFromKeyStringId(wdrst.WeightedDiscreteRand(randomStream), evaluableNodeManager));
 			retval->AppendOrderedChildNode(rand_value);
 		}
 	}
@@ -505,7 +505,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_SET_RAND_SEED(EvaluableNod
 	if(seed_node != nullptr && seed_node->GetType() == ENT_STRING)
 		seed_string = seed_node->GetStringView();
 	else
-		seed_string = Parser::Unparse(seed_node, false, false, true);
+		seed_string = EvaluableNodeParsing::Unparse(seed_node, false, false, true);
 
 	randomStream.SetState(seed_string);
 
@@ -645,7 +645,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_SET_ENTITY_RAND_SEED(Evalu
 	if(seed_node != nullptr && seed_node->GetType() == ENT_STRING)
 		seed_string = seed_node->GetStringView();
 	else
-		seed_string = Parser::Unparse(seed_node, false, false, true);
+		seed_string = EvaluableNodeParsing::Unparse(seed_node, false, false, true);
 	auto node_stack = CreateOpcodeStackStateSaver(seed_node);
 
 	//get the entity

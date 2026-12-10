@@ -979,7 +979,7 @@ void Entity::SetRoot(EvaluableNodeReference _code, bool allocated_with_entity_en
 void Entity::SetRoot(std::string &code_string, std::vector<EntityWriteListener *> *write_listeners)
 {
 	auto [node, warnings, char_with_error, code_complete]
-		= Parser::Parse(code_string, &evaluableNodeManager);
+		= EvaluableNodeParsing::Parse(code_string, &evaluableNodeManager);
 	SetRoot(node, true, write_listeners);
 }
 

@@ -276,7 +276,7 @@ EvaluableNodeReference AssetManager::LoadResource(AssetParameters *asset_params,
 		StringManipulation::RemoveBOMFromUTF8String(code);
 
 		auto [node, warnings, char_with_error, code_complete]
-			= Parser::Parse(code, enm, asset_params->transactional,
+			= EvaluableNodeParsing::Parse(code, enm, asset_params->transactional,
 				&asset_params->resourcePath, debugSources, asset_params->loadExternalFiles);
 		for(auto &w : warnings)
 			std::cerr << w << std::endl;
@@ -336,7 +336,7 @@ EvaluableNodeReference AssetManager::LoadResource(AssetParameters *asset_params,
 		std::string code_string = DecompressString(compressed_data);
 
 		auto [node, warnings, char_with_error, code_complete]
-			= Parser::Parse(code_string, enm, asset_params->transactional,
+			= EvaluableNodeParsing::Parse(code_string, enm, asset_params->transactional,
 			&asset_params->resourcePath, debugSources, asset_params->loadExternalFiles);
 		for(auto &w : warnings)
 			std::cerr << w << std::endl;
@@ -404,7 +404,7 @@ EntityExternalInterface::LoadEntityStatus AssetManager::LoadResourceViaTransacti
 
 	StringManipulation::RemoveBOMFromUTF8String(code_string);
 
-	Parser parser(code_string, &entity->evaluableNodeManager, true,
+	EvaluableNodeParsing::Parser parser(code_string, &entity->evaluableNodeManager, true,
 		&asset_params->resourcePath, debugSources, asset_params->loadExternalFiles);
 
 	auto [first_node, first_node_warnings, first_node_char_with_error] = parser.ParseFirstNode();
@@ -478,7 +478,7 @@ bool AssetManager::StoreResource(EvaluableNode *code, AssetParameters *asset_par
 	//store the entity based on file_type
 	if(asset_params->resourceType == FILE_EXTENSION_AMALGAM || asset_params->resourceType == FILE_EXTENSION_AMLG_METADATA)
 	{
-		std::string code_string = Parser::Unparse(code, asset_params->prettyPrint, true, asset_params->sortKeys);
+		std::string code_string = EvaluableNodeParsing::Unparse(code, asset_params->prettyPrint, true, asset_params->sortKeys);
 		if(asset_params->toMemory)
 			asset_params->resourceContents = std::move(code_string);
 		else
@@ -510,7 +510,7 @@ bool AssetManager::StoreResource(EvaluableNode *code, AssetParameters *asset_par
 	}
 	else if(asset_params->resourceType == FILE_EXTENSION_COMPRESSED_AMALGAM_CODE)
 	{
-		std::string code_string = Parser::Unparse(code, asset_params->prettyPrint, true, asset_params->sortKeys);
+		std::string code_string = EvaluableNodeParsing::Unparse(code, asset_params->prettyPrint, true, asset_params->sortKeys);
 		auto [compressed_data, huffman_tree] = CompressString(code_string);
 		delete huffman_tree;
 		// StoreFileFromBuffer() writes the caml header and we must use it here.

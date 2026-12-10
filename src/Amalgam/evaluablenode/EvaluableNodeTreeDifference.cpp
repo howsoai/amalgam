@@ -200,7 +200,7 @@ EvaluableNode *EvaluableNodeTreeDifference::DifferenceTrees(EvaluableNodeManager
 				target->AppendOrderedChildNode(enm->AllocNode(1.0));
 				retrieval->AppendOrderedChildNode(target);
 
-				EvaluableNodeReference key_node = Parser::ParseFromKeyStringId(cn_id, enm);
+				EvaluableNodeReference key_node = EvaluableNodeParsing::ParseFromKeyStringId(cn_id, enm);
 				retrieval->AppendOrderedChildNode(key_node);
 				retrieval.UpdatePropertiesBasedOnAttachedNode(key_node);
 			}

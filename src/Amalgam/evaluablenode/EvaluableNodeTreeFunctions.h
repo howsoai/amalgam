@@ -392,7 +392,7 @@ TraverseToDeeplyContainedEntityReadReferencesViaEvaluableNodeIDPath(Entity *from
 //constructs an ID or list of IDs that will traverse from a to b, assuming that b is contained somewhere within a
 EvaluableNode *GetTraversalIDPathFromAToB(EvaluableNodeManager *enm, Entity *a, Entity *b);
 
-//similar to Parser::GetCodeForPathFromAToB, but instead returns a list of how to traverse each node, such as which index or which key to use to traverse
+//similar to EvaluableNodeParsing::GetCodeForPathFromAToB, but instead returns a list of how to traverse each node, such as which index or which key to use to traverse
 // returns nullptr if no path exists
 EvaluableNode *GetTraversalPathListFromAToB(EvaluableNodeManager *enm, EvaluableNode::ReferenceAssocType &node_parents, EvaluableNode *a, EvaluableNode *b);
 

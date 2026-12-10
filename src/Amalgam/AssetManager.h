@@ -194,7 +194,7 @@ public:
 
 		EvaluableNode *top_entity_code = EntityManipulation::FlattenOnlyTopEntity(&entity->evaluableNodeManager,
 			entity, asset_params->includeRandSeeds, true, true);
-		std::string code_string = Parser::Unparse(top_entity_code, asset_params->prettyPrint, true, asset_params->sortKeys, true);
+		std::string code_string = EvaluableNodeParsing::Unparse(top_entity_code, asset_params->prettyPrint, true, asset_params->sortKeys, true);
 		entity->evaluableNodeManager.FreeNodeTree(top_entity_code);
 
 		//loop over contained entities, freeing resources after each entity
@@ -204,7 +204,7 @@ public:
 			EvaluableNode *create_entity_code = EntityManipulation::FlattenOnlyOneContainedEntity(
 				&entity->evaluableNodeManager, cur_entity, entity, asset_params->includeRandSeeds, true);
 
-			code_string += Parser::Unparse(create_entity_code,
+			code_string += EvaluableNodeParsing::Unparse(create_entity_code,
 				asset_params->prettyPrint, true, asset_params->sortKeys, false, 1);
 
 			entity->evaluableNodeManager.FreeNodeTree(create_entity_code);
@@ -212,7 +212,7 @@ public:
 
 		//if persistent, need to keep the file open for appends
 		if(!persistent)
-			code_string += Parser::transactionTermination;
+			code_string += EvaluableNodeParsing::transactionTermination;
 
 		if(asset_params->resourceType == FILE_EXTENSION_AMALGAM)
 		{

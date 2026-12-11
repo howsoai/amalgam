@@ -1070,7 +1070,7 @@ void Unparser::Unparse(EvaluableNode *tree, EvaluableNode *parent, bool expanded
 	size_t indentation_depth, bool need_initial_indent)
 {
 #ifdef AMALGAM_FAST_MEMORY_INTEGRITY
-	AmlgAssert(!(upd.cycleFree && tree != nullptr && tree->GetNeedCycleCheck()));
+	AmlgAssert(!(cycleFree && tree != nullptr && tree->GetNeedCycleCheck()));
 #endif
 
 	if(result.size() > maxLength) [[unlikely]]

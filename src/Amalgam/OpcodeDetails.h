@@ -97,7 +97,7 @@ public:
 	std::string_view output;
 
 	//if regexMatch is anything other than the empty string,
-	//it will verify the example's output based on the regexMatch
+	//it will verify that regexMatch is found in the example's output
 	//if regexMatch is empty string, then it will compare example's output
 	//to output except for amount of white space
 	std::string_view regexMatch;

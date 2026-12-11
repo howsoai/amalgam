@@ -1276,7 +1276,7 @@ static void MutateTerminalNode(EvaluableNode *n, EvaluableNodeTreeManipulation::
 			if(sid != string_intern_pool.NOT_A_STRING_ID)
 			{
 				//if found a non-null number, set it, otherwise fall into generating a new number
-				double num = Parser::ParseNumberFromKeyStringId(sid);
+				double num = EvaluableNodeParsing::ParseNumberFromKeyStringId(sid);
 				if(!FastIsNaN(num))
 				{
 					n->GetNumberValueReference() = num;

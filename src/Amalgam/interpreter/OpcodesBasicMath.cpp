@@ -1157,7 +1157,7 @@ EvaluableNodeReference GetIndexMinMaxFromAssoc(EvaluableNodeReference interprete
 
 		for(StringInternPool::StringID max_key : max_keys)
 		{
-			EvaluableNodeReference parsedKey = Parser::ParseFromKeyStringId(max_key, enm);
+			EvaluableNodeReference parsedKey = EvaluableNodeParsing::ParseFromKeyStringId(max_key, enm);
 			index_list.UpdatePropertiesBasedOnAttachedNode(parsedKey);
 			index_list_ocn.push_back(parsedKey);
 		}

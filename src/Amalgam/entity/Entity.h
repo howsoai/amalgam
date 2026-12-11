@@ -269,7 +269,7 @@ public:
 	//Returns the code for the Entity in string form
 	inline std::string GetCodeAsString()
 	{
-		return Parser::Unparse(evaluableNodeManager.rootNode);
+		return EvaluableNodeParsing::Unparse(evaluableNodeManager.rootNode);
 	}
 
 	//returns the root of the entity

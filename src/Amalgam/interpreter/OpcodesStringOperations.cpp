@@ -783,7 +783,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_PARSE(EvaluableNode *en, E
 		return EvaluableNodeReference::Null();
 
 	auto [node, warnings, char_with_error, code_complete]
-		= Parser::Parse(to_parse, evaluableNodeManager, transactional_parse);
+		= EvaluableNodeParsing::Parse(to_parse, evaluableNodeManager, transactional_parse);
 
 	if(!return_warnings)
 		return node;
@@ -848,7 +848,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_UNPARSE(EvaluableNode *en,
 		max_length = interpreterConstraints->maxNumAllocatedNodes;
 
 	auto tree = InterpretNodeForImmediateUse(ocn[0]);
-	std::string s = Parser::Unparse(tree, pretty, include_attributes, sort_keys, false, false, max_length);
+	std::string s = EvaluableNodeParsing::Unparse(tree, pretty, include_attributes, sort_keys, false, false, max_length);
 	evaluableNodeManager->FreeNodeTreeIfPossible(tree);
 
 	return AllocReturn(s, immediate_result);

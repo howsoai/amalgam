@@ -429,7 +429,7 @@ std::pair<std::string, std::string> EntityExternalInterface::ExecuteEntityJSONLo
 	enm.FreeNodeTreeIfPossible(returned_value);
 	std::string json_out = converted ? std::move(result) : string_intern_pool.GetStringFromID(string_intern_pool.NOT_A_STRING_ID);
 
-	std::string log = Parser::Unparse(logger.GetWrites(), false);
+	std::string log = EvaluableNodeParsing::Unparse(logger.GetWrites(), false);
 
 	return std::pair(std::move(json_out), std::move(log));
 }
@@ -446,7 +446,7 @@ std::string EntityExternalInterface::EvalOnEntity(const std::string &handle, con
 	Concurrency::ReadLock enm_lock(enm.GetMemoryModificationMutex());
 #endif
 
-	auto [code, warnings, offset, code_complete] = Parser::Parse(amlg, &enm, false,
+	auto [code, warnings, offset, code_complete] = EvaluableNodeParsing::Parse(amlg, &enm, false,
 		nullptr, asset_manager.debugSources, true);
 
 	if(code == nullptr)

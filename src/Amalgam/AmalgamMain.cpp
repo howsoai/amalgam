@@ -553,7 +553,7 @@ PLATFORM_MAIN_CONSOLE
 				}
 
 				auto [code, warnings, char_with_error, code_complete]
-					= Parser::Parse(input, &entity->evaluableNodeManager, false, &amlg_file_to_run, debug_sources, true);
+					= EvaluableNodeParsing::Parse(input, &entity->evaluableNodeManager, false, &amlg_file_to_run, debug_sources, true);
 
 				//if the parser reports the code is incomplete, keep prompting
 				while(!code_complete)
@@ -565,7 +565,7 @@ PLATFORM_MAIN_CONSOLE
 					input += '\n' + line;
 
 					std::tie(code, warnings, char_with_error, code_complete)
-						= Parser::Parse(input, &entity->evaluableNodeManager, false, &amlg_file_to_run, debug_sources, true);
+						= EvaluableNodeParsing::Parse(input, &entity->evaluableNodeManager, false, &amlg_file_to_run, debug_sources, true);
 				}
 
 				for(auto &w : warnings)
@@ -573,7 +573,7 @@ PLATFORM_MAIN_CONSOLE
 
 				auto result = entity->ExecuteOnEntity(code, &scope_stack, nullptr,
 					&write_listeners, print_listener, interpreter_constraints_ptr);
-				std::cout << Parser::Unparse(result, true, true, false);
+				std::cout << EvaluableNodeParsing::Unparse(result, true, true, false);
 				running = !(result != nullptr && result->GetType() == ENT_CONCLUDE);
 				entity->evaluableNodeManager.FreeNodeTreeIfPossible(result);
 			}

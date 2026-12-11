@@ -467,7 +467,7 @@ EvaluableNodeReference EntityQueryCaches::ComputeMode(const EntityQuery &query, 
 		auto [found, compute_result] = ModeString<size_t>(0, sbfds.GetNumInsertedEntities(), get_key_string_value, has_weight, get_weight);
 		if(!found)
 			return EvaluableNodeReference::Null();
-		return Parser::ParseFromKeyString(compute_result, enm);
+		return EvaluableNodeParsing::ParseFromKeyString(compute_result, enm);
 	}
 	else
 	{
@@ -476,7 +476,7 @@ EvaluableNodeReference EntityQueryCaches::ComputeMode(const EntityQuery &query, 
 		auto [found, compute_result] = ModeString(matching_entities.begin(), matching_entities.end(), get_key_string_value, has_weight, get_weight);
 		if(!found)
 			return EvaluableNodeReference::Null();
-		return Parser::ParseFromKeyString(compute_result, enm);
+		return EvaluableNodeParsing::ParseFromKeyString(compute_result, enm);
 	}
 }
 

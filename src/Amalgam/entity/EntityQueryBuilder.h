@@ -50,7 +50,7 @@ namespace EntityQueryBuilder
 			{
 				double value = std::numeric_limits<double>::quiet_NaN();
 				if(cn.first != string_intern_pool.emptyStringId)
-					value = Parser::ParseNumberFromKeyStringId(cn.first);
+					value = EvaluableNodeParsing::ParseNumberFromKeyStringId(cn.first);
 
 				ndd.emplace(value, EvaluableNode::ToNumber(cn.second));
 			}
@@ -113,7 +113,7 @@ namespace EntityQueryBuilder
 			{
 				double value = std::numeric_limits<double>::quiet_NaN();
 				if(cn.first != string_intern_pool.emptyStringId)
-					value = Parser::ParseNumberFromKeyStringId(cn.first);
+					value = EvaluableNodeParsing::ParseNumberFromKeyStringId(cn.first);
 
 				auto it = number_sdm.EmplaceUnique(value);
 				PopulateFeatureDeviationNominalValueData(it->second, cn.second);

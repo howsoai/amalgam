@@ -112,7 +112,7 @@ static std::pair<std::string, std::string> StringifyNode(EvaluableNode *en, Eval
 	//comments are used for determining location; if no comments, then just print the value
 	if(en == nullptr || !en->HasComments())
 	{
-		std::string code_str = Parser::Unparse(en, false, false, true);
+		std::string code_str = EvaluableNodeParsing::Unparse(en, false, false, true);
 		ClampSingleLineStringLength(code_str, max_num_chars);
 		return {std::string(), code_str};
 	}
@@ -128,7 +128,7 @@ static std::pair<std::string, std::string> StringifyNode(EvaluableNode *en, Eval
 		//append with code by making a copy without metadata and only copying concurrency
 		EvaluableNode en_without_comment(en, false);
 		en_without_comment.SetConcurrency(en->GetConcurrency());
-		std::string code_str = Parser::Unparse(&en_without_comment, false, false, true);
+		std::string code_str = EvaluableNodeParsing::Unparse(&en_without_comment, false, false, true);
 		ClampSingleLineStringLength(code_str, max_num_chars);
 
 		return {comment_str, code_str};
@@ -539,7 +539,7 @@ EvaluableNodeReference Interpreter::InterpretNode_DEBUG(EvaluableNode *en, Evalu
 
 			case ENIVT_CODE:
 			{
-				std::string return_str = Parser::Unparse(_interpreter_debug_data.previousOpcodeReturnValueCopy, true, false, true);
+				std::string return_str = EvaluableNodeParsing::Unparse(_interpreter_debug_data.previousOpcodeReturnValueCopy, true, false, true);
 				if(command == "r")
 				{
 					std::cout << return_str;
@@ -616,15 +616,15 @@ EvaluableNodeReference Interpreter::InterpretNode_DEBUG(EvaluableNode *en, Evalu
 				{
 					if(command == "p")
 					{
-						std::cout << Parser::Unparse(node, true, true, true);
+						std::cout << EvaluableNodeParsing::Unparse(node, true, true, true);
 					}
 					else if(command == "pv")
 					{
-						std::cout << Parser::Unparse(node, true, false, true);
+						std::cout << EvaluableNodeParsing::Unparse(node, true, false, true);
 					}
 					else if(command == "pp")
 					{
-						std::string var_preview = Parser::Unparse(node, true, false, true);
+						std::string var_preview = EvaluableNodeParsing::Unparse(node, true, false, true);
 						if(var_preview.size() > 1023)
 							var_preview.resize(1023);
 						std::cout << var_preview;
@@ -636,12 +636,12 @@ EvaluableNodeReference Interpreter::InterpretNode_DEBUG(EvaluableNode *en, Evalu
 		{
 			SetDebuggingState(false);
 			auto [node, warnings, char_with_error, code_complete]
-				= Parser::Parse(input, evaluableNodeManager, false, nullptr, asset_manager.debugSources, true);
+				= EvaluableNodeParsing::Parse(input, evaluableNodeManager, false, nullptr, asset_manager.debugSources, true);
 			for(auto &w : warnings)
 				std::cerr << w << std::endl;
 
 			EvaluableNodeReference result = InterpretNodeForImmediateUse(node);
-			std::cout << Parser::Unparse(result, true, false, true);
+			std::cout << EvaluableNodeParsing::Unparse(result, true, false, true);
 			evaluableNodeManager->FreeNodeTreeIfPossible(result);
 			SetDebuggingState(true);
 		}
@@ -806,12 +806,12 @@ void Interpreter::DebugCheckBreakpointsAndUpdateState(EvaluableNode *en,
 		{
 			//if it has a source, check against all of the source break points
 			auto comment_str = en->GetCommentsString();
-			if(comment_str.rfind(Parser::sourceCommentPrefix, 0) != std::string::npos)
+			if(comment_str.rfind(EvaluableNodeParsing::sourceCommentPrefix, 0) != std::string::npos)
 			{
 				for(auto &breakpoint_str : _interpreter_debug_data.breakLineFile)
 				{
 					//start comment after the prefix
-					size_t comment_pos = Parser::sourceCommentPrefix.size();
+					size_t comment_pos = EvaluableNodeParsing::sourceCommentPrefix.size();
 					size_t breakpoint_pos = 0;
 
 					bool breakpoint_match = true;

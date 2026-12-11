@@ -350,7 +350,7 @@ bool AmalgamExample::ValidateExample(Entity *entity)
 	entity->SetRandomState("12345", true);
 
 	auto [code, warnings, char_with_error, code_complete]
-		= Parser::Parse(example, &entity->evaluableNodeManager, false, nullptr, false, true);
+		= EvaluableNodeParsing::Parse(example, &entity->evaluableNodeManager, false, nullptr, false, true);
 
 	if(warnings.size() > 0)
 	{
@@ -363,7 +363,7 @@ bool AmalgamExample::ValidateExample(Entity *entity)
 
 	std::cout << "Executing... ";
 	auto result = entity->ExecuteOnEntity(code, nullptr);
-	std::string result_str = Parser::Unparse(result, true, true, false);
+	std::string result_str = EvaluableNodeParsing::Unparse(result, true, true, false);
 
 	if(regexMatch.empty())
 	{
@@ -398,7 +398,7 @@ bool AmalgamExample::ValidateExample(Entity *entity)
 	if(!cleanup.empty())
 	{
 		auto [cleanup_code, cleanup_warnings, cleanup_char_with_error, cleanup_code_complete]
-			= Parser::Parse(cleanup, &entity->evaluableNodeManager);
+			= EvaluableNodeParsing::Parse(cleanup, &entity->evaluableNodeManager);
 
 		entity->ExecuteOnEntity(cleanup_code, nullptr);
 	}

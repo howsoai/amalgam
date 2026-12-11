@@ -142,16 +142,6 @@ static inline bool HasCharactersBeyondIdentifier(std::string_view s, bool label 
 
 namespace EvaluableNodeParsing
 {
-Parser::Parser()
-{
-	pos = 0;
-	lineNumber = 0;
-	lineStartPos = 0;
-	numOpenParenthesis = 0;
-	originalSource = "";
-	charOffsetStartOfLastCompletedCode = std::numeric_limits<size_t>::max();
-	codeComplete = false;
-}
 
 Parser::Parser(std::string_view code_string, EvaluableNodeManager *enm,
 	bool transactional_parse, std::string *original_source,
@@ -211,6 +201,377 @@ std::tuple<EvaluableNodeReference, std::vector<std::string>, size_t> Parser::Par
 	return std::make_tuple(EvaluableNodeReference(top_node, true),
 		std::move(warnings),
 		charOffsetStartOfLastCompletedCode);
+}
+
+EvaluableNode *Parser::ParseCode(bool parsing_assoc_key)
+{
+	EvaluableNode *top_node = nullptr;
+	EvaluableNode *cur_node = nullptr;
+
+	//as long as code left
+	while(pos < code.size())
+	{
+		//if at the top level node and starting to parse a new structure,
+		//then all previous ones have completed and can mark this new position as a successful start
+		if(top_node != nullptr && cur_node == top_node)
+			charOffsetStartOfLastCompletedCode = pos;
+
+		EvaluableNode *key_node = nullptr;
+		if(EvaluableNode::IsAssociativeArray(cur_node))
+		{
+			key_node = ParseCode(true);
+			//if end of assoc
+			if(key_node == nullptr)
+			{
+				//nothing here at all
+				if(cur_node == nullptr)
+					break;
+
+				const auto &parent = parentNodes.find(cur_node);
+
+				//if no parent, then all finished
+				if(parent == end(parentNodes) || parent->second == nullptr)
+					break;
+
+				//jump up to the parent node
+				cur_node = parent->second;
+				continue;
+			}
+		}
+
+		EvaluableNode *n = GetNextToken(cur_node, parsing_assoc_key);
+
+		//early out if parsing an assoc key and the key is an immediate value
+		// because don't need to parse closing parenthesis or other symbol
+		if(parsing_assoc_key
+				&& cur_node == nullptr
+				&& n != nullptr && n->IsTerminal())
+			return n;
+
+		//if end of a list
+		if(n == nullptr)
+		{
+			//nothing here at all
+			if(cur_node == nullptr)
+				break;
+
+			//if key_node should be added to an associative array, but the node is nullptr, just add it
+			if(key_node != nullptr && cur_node->IsAssociativeArray())
+			{
+				if((key_node->GetType() == ENT_STRING || key_node->GetType() == ENT_SYMBOL)
+					&& !DoesStringNeedUnparsingToKey(key_node->GetStringView()))
+				{
+					StringInternPool::StringID index_sid
+						= EvaluableNode::ToStringIDTakingReferenceAndClearing(key_node, true);
+					cur_node->SetMappedChildNodeWithReferenceHandoff(index_sid, nullptr, true);
+				}
+				else
+				{
+					std::string s = UnparseToKeyString(key_node);
+					cur_node->SetMappedChildNode(s, nullptr, true);
+				}
+			}
+
+			const auto &parent = parentNodes.find(cur_node);
+
+			//if no parent, then all finished
+			if(parent == end(parentNodes) || parent->second == nullptr)
+				break;
+
+			//jump up to the parent node
+			cur_node = parent->second;
+			continue;
+		}
+		else //got some token
+		{
+			//if it's the first token, then put it up top
+			if(top_node == nullptr)
+			{
+				top_node = n;
+				cur_node = n;
+				continue;
+			}
+
+			if(cur_node->IsOrderedArray())
+			{
+				cur_node->AppendOrderedChildNode(n);
+			}
+			else if(cur_node->IsAssociativeArray())
+			{
+				//transfer any attributes from key_node to n
+				if(key_node != nullptr)
+				{
+					if(key_node->HasComments())
+					{
+						std::string appended(key_node->GetCommentsString());
+						if(n->HasComments())
+							appended.append("\r\n");
+						appended.append(n->GetCommentsString());
+						n->SetCommentsString(appended);
+						key_node->ClearComments();
+					}
+
+					if(key_node->HasAnnotations())
+					{
+						std::string appended(key_node->GetAnnotationsString());
+						if(n->HasAnnotations())
+							appended.append("\r\n");
+						appended.append(n->GetAnnotationsString());
+						n->SetAnnotationsString(appended);
+						key_node->ClearAnnotations();
+					}
+				}
+
+				if(EvaluableNode::IsNull(key_node)
+					|| ((key_node->GetType() == ENT_STRING || key_node->GetType() == ENT_SYMBOL)
+						&& !DoesStringNeedUnparsingToKey(key_node->GetStringView())))
+				{
+					StringInternPool::StringID index_sid
+						= EvaluableNode::ToStringIDTakingReferenceAndClearing(key_node, true);
+
+					//reset the node type but continue to accumulate any attributes
+					cur_node->SetMappedChildNodeWithReferenceHandoff(index_sid, n, true);
+				}
+				else //need to unparse to key
+				{
+					std::string s = UnparseToKeyString(key_node);
+					//don't free the node to make sure it doesn't get picked up as an incorrect node in parent tree
+
+					cur_node->SetMappedChildNode(s, n, true);
+				}
+			}
+
+			parentNodes[n] = cur_node;
+
+			//if it's not immediate, then descend into that part of the tree, resetting parent index counter
+			if(!IsEvaluableNodeTypeTerminalNode(n->GetType()))
+				cur_node = n;
+
+			//if specifying something unusual, then assume it's just a null
+			if(n->GetType() == ENT_NOT_A_BUILT_IN_TYPE)
+			{
+				n->SetType(ENT_NULL, false);
+				EmitWarning("Invalid opcode");
+			}
+		}
+
+		if(transactionalParse && warnings.size() > 0 && cur_node == top_node)
+			break;
+	}
+
+	int64_t num_allowed_open_parens = 0;
+	if(transactionalParse)
+	{
+		num_allowed_open_parens = 1;
+
+		//if anything went wrong with the last transaction, remove it
+		if(warnings.size() > 0 || numOpenParenthesis > 1)
+		{
+			if(EvaluableNode::IsOrderedArray(top_node))
+			{
+				auto &top_node_ocn = top_node->GetOrderedChildNodesReference();
+				if(top_node_ocn.size() > 0)
+					top_node_ocn.pop_back();
+			}
+			else //nothing came through correctly
+			{
+				top_node = nullptr;
+			}
+		}
+	}
+
+	if(!parsing_assoc_key)
+	{
+		if(numOpenParenthesis > num_allowed_open_parens) [[unlikely]]
+		{
+			EmitWarning(StringManipulation::NumberToString(
+				static_cast<size_t>(numOpenParenthesis - num_allowed_open_parens)) + " missing closing parenthesis");
+		}
+		else if(numOpenParenthesis < 0) [[unlikely]]
+		{
+			EmitWarning(StringManipulation::NumberToString(static_cast<size_t>(-numOpenParenthesis))
+				+ " extra closing parenthesis");
+			codeComplete = true;
+		}
+		else
+		{
+			codeComplete = true;
+		}
+	}
+
+	return top_node;
+}
+
+void Parser::PreevaluateNodes(EvaluableNode *&top_node)
+{
+	//only need to update flags if any nodes actually change
+	bool any_nodes_changed = false;
+
+	auto replace_node = [this, &top_node, &any_nodes_changed](EvaluableNode *node, EvaluableNode *replacement)
+		{
+			//find the node's parent in order to set it to target
+			EvaluableNode *parent = nullptr;
+			parent = parentNodes[node];
+			if(parent == nullptr)
+			{
+				top_node = replacement;
+				return;
+			}
+
+			bool node_changed = false;
+
+			//copy reference of target to the parent's index of the target
+			if(parent->IsAssociativeArray())
+			{
+				for(auto &cn : parent->GetMappedChildNodesViewOnAssoc() | std::views::values)
+				{
+					if(cn == node)
+					{
+						cn = replacement;
+						node_changed = true;
+						break;
+					}
+				}
+			}
+			else if(parent->IsOrderedArray())
+			{
+				for(auto &cn : parent->GetOrderedChildNodesReference())
+				{
+					if(cn == node)
+					{
+						cn = replacement;
+						node_changed = true;
+						break;
+					}
+				}
+			}
+
+			if(node_changed)
+				any_nodes_changed = true;
+			else
+				EmitWarning("Could not find code to preevaluate, check to see if it has been overwritten");
+		};
+
+	//any appends that need to be applied at the end
+	std::vector<EvaluableNode *> post_eval_appends;
+	for(auto &n : preevaluationNodes)
+	{
+		if(n == nullptr)
+			continue;
+
+		auto node_type = n->GetType();
+		if(node_type == ENT_GET || node_type == ENT_TARGET)
+		{
+			EvaluableNode *target = GetNodeFromRelativeCodePath(n);
+			if(target == nullptr) [[unlikely]]
+				EmitWarning("Could not resolve location, using null instead");
+
+			replace_node(n, target);
+		}
+		else if(node_type == ENT_LOAD)
+		{
+			if(!allowFileLoading)
+			{
+				replace_node(n, nullptr);
+				continue;
+			}
+
+			auto &ocn = n->GetOrderedChildNodes();
+			if(ocn.size() == 0)
+			{
+				replace_node(n, nullptr);
+				continue;
+			}
+
+			std::string path = EvaluableNode::ToString(ocn[0]);
+			if(path.empty())
+			{
+				replace_node(n, nullptr);
+				continue;
+			}
+
+			std::string file_type = "";
+			if(ocn.size() > 1)
+				file_type = EvaluableNode::ToString(ocn[1]);
+
+			AssetManager::AssetParameters asset_params(path, file_type, false, originalSource);
+
+			if(ocn.size() > 2)
+			{
+				EvaluableNode *params = ocn[2];
+				if(EvaluableNode::IsAssociativeArray(params))
+					asset_params.SetParams(params->GetMappedChildNodesViewOnAssoc());
+			}
+			asset_params.UpdateResources();
+
+			EntityExternalInterface::LoadEntityStatus status;
+			EvaluableNode *new_code = asset_manager.LoadResource(&asset_params, evaluableNodeManager, status);
+
+			replace_node(n, new_code);
+			continue;
+		}
+		else if(node_type == ENT_APPEND)
+		{
+			post_eval_appends.push_back(n);
+		}
+		else
+		{
+			EmitWarning("Opcode cannot be evaluated at load time");
+			continue;
+		}
+	}
+
+	for(size_t post_index = post_eval_appends.size(); post_index > 0; post_index--)
+	{
+		EvaluableNode *append_node = post_eval_appends[post_index - 1];
+
+		auto &ocn = append_node->GetOrderedChildNodesReference();
+		if(ocn.size() == 0)
+		{
+			replace_node(append_node, evaluableNodeManager->AllocNode(ENT_LIST));
+			continue;
+		}
+
+		EvaluableNode *result_node = evaluableNodeManager->AllocNode(ocn[0]);
+		result_node->CopyMetadataFrom(append_node);
+		for(size_t i = 1; i < ocn.size(); i++)
+		{
+			if(EvaluableNode::IsNull(ocn[i]))
+				continue;
+
+			if(ocn[i]->IsAssociativeArray())
+			{
+				if(!result_node->IsAssociativeArray())
+					result_node->ConvertListToNumberedAssoc();
+
+				result_node->AppendMappedChildNodes(ocn[i]->GetMappedChildNodesView());
+			}
+			else if(ocn[i]->IsTerminal())
+			{
+				if(result_node->IsOrderedArray())
+					result_node->AppendOrderedChildNode(ocn[i]);
+				//don't append to a mapped node without a key
+			}
+			else //ocn[i] is ordered
+			{
+				if(result_node->IsOrderedArray())
+					result_node->AppendOrderedChildNodes(ocn[i]->GetOrderedChildNodesReference());
+				//don't append to a mapped node without keys
+			}
+		}
+
+		replace_node(append_node, result_node);
+	}
+
+	if(any_nodes_changed)
+	{
+		EvaluableNodeManager::UpdateFlagsForNodeTree(top_node);
+	}
+	else
+	{
+		if(top_node != nullptr)
+			EvaluableNodeManager::UpdateIdempotencyFlagsForNonCyclicNodeTree(top_node);
+	}
 }
 
 void Parser::SkipWhitespaceAndAccumulateAttributes(EvaluableNode *target)
@@ -557,205 +918,6 @@ void Parser::FreeNode(EvaluableNode *node)
 		preevaluationNodes.pop_back();
 }
 
-EvaluableNode *Parser::ParseCode(bool parsing_assoc_key)
-{
-	EvaluableNode *top_node = nullptr;
-	EvaluableNode *cur_node = nullptr;
-
-	//as long as code left
-	while(pos < code.size())
-	{
-		//if at the top level node and starting to parse a new structure,
-		//then all previous ones have completed and can mark this new position as a successful start
-		if(top_node != nullptr && cur_node == top_node)
-			charOffsetStartOfLastCompletedCode = pos;
-
-		EvaluableNode *key_node = nullptr;
-		if(EvaluableNode::IsAssociativeArray(cur_node))
-		{
-			key_node = ParseCode(true);
-			//if end of assoc
-			if(key_node == nullptr)
-			{
-				//nothing here at all
-				if(cur_node == nullptr)
-					break;
-
-				const auto &parent = parentNodes.find(cur_node);
-
-				//if no parent, then all finished
-				if(parent == end(parentNodes) || parent->second == nullptr)
-					break;
-
-				//jump up to the parent node
-				cur_node = parent->second;
-				continue;
-			}
-		}
-
-		EvaluableNode *n = GetNextToken(cur_node, parsing_assoc_key);
-
-		//early out if parsing an assoc key and the key is an immediate value
-		// because don't need to parse closing parenthesis or other symbol
-		if(parsing_assoc_key
-				&& cur_node == nullptr
-				&& n != nullptr && n->IsTerminal())
-			return n;
-
-		//if end of a list
-		if(n == nullptr)
-		{
-			//nothing here at all
-			if(cur_node == nullptr)
-				break;
-
-			//if key_node should be added to an associative array, but the node is nullptr, just add it
-			if(key_node != nullptr && cur_node->IsAssociativeArray())
-			{
-				if((key_node->GetType() == ENT_STRING || key_node->GetType() == ENT_SYMBOL)
-					&& !DoesStringNeedUnparsingToKey(key_node->GetStringView()))
-				{
-					StringInternPool::StringID index_sid
-						= EvaluableNode::ToStringIDTakingReferenceAndClearing(key_node, true);
-					cur_node->SetMappedChildNodeWithReferenceHandoff(index_sid, nullptr, true);
-				}
-				else
-				{
-					std::string s = UnparseToKeyString(key_node);
-					cur_node->SetMappedChildNode(s, nullptr, true);
-				}
-			}
-
-			const auto &parent = parentNodes.find(cur_node);
-
-			//if no parent, then all finished
-			if(parent == end(parentNodes) || parent->second == nullptr)
-				break;
-
-			//jump up to the parent node
-			cur_node = parent->second;
-			continue;
-		}
-		else //got some token
-		{
-			//if it's the first token, then put it up top
-			if(top_node == nullptr)
-			{
-				top_node = n;
-				cur_node = n;
-				continue;
-			}
-
-			if(cur_node->IsOrderedArray())
-			{
-				cur_node->AppendOrderedChildNode(n);
-			}
-			else if(cur_node->IsAssociativeArray())
-			{
-				//transfer any attributes from key_node to n
-				if(key_node != nullptr)
-				{
-					if(key_node->HasComments())
-					{
-						std::string appended(key_node->GetCommentsString());
-						if(n->HasComments())
-							appended.append("\r\n");
-						appended.append(n->GetCommentsString());
-						n->SetCommentsString(appended);
-						key_node->ClearComments();
-					}
-
-					if(key_node->HasAnnotations())
-					{
-						std::string appended(key_node->GetAnnotationsString());
-						if(n->HasAnnotations())
-							appended.append("\r\n");
-						appended.append(n->GetAnnotationsString());
-						n->SetAnnotationsString(appended);
-						key_node->ClearAnnotations();
-					}
-				}
-
-				if(EvaluableNode::IsNull(key_node)
-					|| ((key_node->GetType() == ENT_STRING || key_node->GetType() == ENT_SYMBOL)
-						&& !DoesStringNeedUnparsingToKey(key_node->GetStringView())))
-				{
-					StringInternPool::StringID index_sid
-						= EvaluableNode::ToStringIDTakingReferenceAndClearing(key_node, true);
-
-					//reset the node type but continue to accumulate any attributes
-					cur_node->SetMappedChildNodeWithReferenceHandoff(index_sid, n, true);
-				}
-				else //need to unparse to key
-				{
-					std::string s = UnparseToKeyString(key_node);
-					//don't free the node to make sure it doesn't get picked up as an incorrect node in parent tree
-
-					cur_node->SetMappedChildNode(s, n, true);
-				}
-			}
-
-			parentNodes[n] = cur_node;
-
-			//if it's not immediate, then descend into that part of the tree, resetting parent index counter
-			if(!IsEvaluableNodeTypeTerminalNode(n->GetType()))
-				cur_node = n;
-
-			//if specifying something unusual, then assume it's just a null
-			if(n->GetType() == ENT_NOT_A_BUILT_IN_TYPE)
-			{
-				n->SetType(ENT_NULL, false);
-				EmitWarning("Invalid opcode");
-			}
-		}
-
-		if(transactionalParse && warnings.size() > 0 && cur_node == top_node)
-			break;
-	}
-
-	int64_t num_allowed_open_parens = 0;
-	if(transactionalParse)
-	{
-		num_allowed_open_parens = 1;
-
-		//if anything went wrong with the last transaction, remove it
-		if(warnings.size() > 0 || numOpenParenthesis > 1)
-		{
-			if(EvaluableNode::IsOrderedArray(top_node))
-			{
-				auto &top_node_ocn = top_node->GetOrderedChildNodesReference();
-				if(top_node_ocn.size() > 0)
-					top_node_ocn.pop_back();
-			}
-			else //nothing came through correctly
-			{
-				top_node = nullptr;
-			}
-		}
-	}
-
-	if(!parsing_assoc_key)
-	{
-		if(numOpenParenthesis > num_allowed_open_parens) [[unlikely]]
-		{
-			EmitWarning(StringManipulation::NumberToString(
-				static_cast<size_t>(numOpenParenthesis - num_allowed_open_parens)) + " missing closing parenthesis");
-		}
-		else if(numOpenParenthesis < 0) [[unlikely]]
-		{
-			EmitWarning(StringManipulation::NumberToString(static_cast<size_t>(-numOpenParenthesis))
-				+ " extra closing parenthesis");
-			codeComplete = true;
-		}
-		else
-		{
-			codeComplete = true;
-		}
-	}
-
-	return top_node;
-}
-
 //given a node, traverses the node via index and returns that child, nullptr if invalid
 static EvaluableNode *GetNodeRelativeToIndex(EvaluableNode *node, EvaluableNode *index_node)
 {
@@ -902,178 +1064,6 @@ EvaluableNode *Parser::GetNodeFromRelativeCodePath(EvaluableNode *path)
 	}
 
 	return nullptr;
-}
-
-void Parser::PreevaluateNodes(EvaluableNode *&top_node)
-{
-	//only need to update flags if any nodes actually change
-	bool any_nodes_changed = false;
-
-	auto replace_node = [this, &top_node, &any_nodes_changed](EvaluableNode *node, EvaluableNode *replacement)
-		{
-			//find the node's parent in order to set it to target
-			EvaluableNode *parent = nullptr;
-			parent = parentNodes[node];
-			if(parent == nullptr)
-			{
-				top_node = replacement;
-				return;
-			}
-
-			bool node_changed = false;
-
-			//copy reference of target to the parent's index of the target
-			if(parent->IsAssociativeArray())
-			{
-				for(auto &cn : parent->GetMappedChildNodesViewOnAssoc() | std::views::values)
-				{
-					if(cn == node)
-					{
-						cn = replacement;
-						node_changed = true;
-						break;
-					}
-				}
-			}
-			else if(parent->IsOrderedArray())
-			{
-				for(auto &cn : parent->GetOrderedChildNodesReference())
-				{
-					if(cn == node)
-					{
-						cn = replacement;
-						node_changed = true;
-						break;
-					}
-				}
-			}
-
-			if(node_changed)
-				any_nodes_changed = true;
-			else
-				EmitWarning("Could not find code to preevaluate, check to see if it has been overwritten");
-		};
-
-	//any appends that need to be applied at the end
-	std::vector<EvaluableNode *> post_eval_appends;
-	for(auto &n : preevaluationNodes)
-	{
-		if(n == nullptr)
-			continue;
-
-		auto node_type = n->GetType();
-		if(node_type == ENT_GET || node_type == ENT_TARGET)
-		{
-			EvaluableNode *target = GetNodeFromRelativeCodePath(n);
-			if(target == nullptr) [[unlikely]]
-				EmitWarning("Could not resolve location, using null instead");
-
-			replace_node(n, target);
-		}
-		else if(node_type == ENT_LOAD)
-		{
-			if(!allowFileLoading)
-			{
-				replace_node(n, nullptr);
-				continue;
-			}
-
-			auto &ocn = n->GetOrderedChildNodes();
-			if(ocn.size() == 0)
-			{
-				replace_node(n, nullptr);
-				continue;
-			}
-
-			std::string path = EvaluableNode::ToString(ocn[0]);
-			if(path.empty())
-			{
-				replace_node(n, nullptr);
-				continue;
-			}
-
-			std::string file_type = "";
-			if(ocn.size() > 1)
-				file_type = EvaluableNode::ToString(ocn[1]);
-
-			AssetManager::AssetParameters asset_params(path, file_type, false, originalSource);
-
-			if(ocn.size() > 2)
-			{
-				EvaluableNode *params = ocn[2];
-				if(EvaluableNode::IsAssociativeArray(params))
-					asset_params.SetParams(params->GetMappedChildNodesViewOnAssoc());
-			}
-			asset_params.UpdateResources();
-
-			EntityExternalInterface::LoadEntityStatus status;
-			EvaluableNode *new_code = asset_manager.LoadResource(&asset_params, evaluableNodeManager, status);
-
-			replace_node(n, new_code);
-			continue;
-		}
-		else if(node_type == ENT_APPEND)
-		{
-			post_eval_appends.push_back(n);
-		}
-		else
-		{
-			EmitWarning("Opcode cannot be evaluated at load time");
-			continue;
-		}
-	}
-
-	for(size_t post_index = post_eval_appends.size(); post_index > 0; post_index--)
-	{
-		EvaluableNode *append_node = post_eval_appends[post_index - 1];
-
-		auto &ocn = append_node->GetOrderedChildNodesReference();
-		if(ocn.size() == 0)
-		{
-			replace_node(append_node, evaluableNodeManager->AllocNode(ENT_LIST));
-			continue;
-		}
-
-		EvaluableNode *result_node = evaluableNodeManager->AllocNode(ocn[0]);
-		result_node->CopyMetadataFrom(append_node);
-		for(size_t i = 1; i < ocn.size(); i++)
-		{
-			if(EvaluableNode::IsNull(ocn[i]))
-				continue;
-
-			if(ocn[i]->IsAssociativeArray())
-			{
-				if(!result_node->IsAssociativeArray())
-					result_node->ConvertListToNumberedAssoc();
-
-				result_node->AppendMappedChildNodes(ocn[i]->GetMappedChildNodesView());
-			}
-			else if(ocn[i]->IsTerminal())
-			{
-				if(result_node->IsOrderedArray())
-					result_node->AppendOrderedChildNode(ocn[i]);
-				//don't append to a mapped node without a key
-			}
-			else //ocn[i] is ordered
-			{
-				if(result_node->IsOrderedArray())
-					result_node->AppendOrderedChildNodes(ocn[i]->GetOrderedChildNodesReference());
-				//don't append to a mapped node without keys
-			}
-		}
-
-		replace_node(append_node, result_node);
-	}
-
-	if(any_nodes_changed)
-	{
-		EvaluableNodeManager::UpdateFlagsForNodeTree(top_node);
-	}
-	else
-	{
-		if(top_node != nullptr)
-			EvaluableNodeManager::UpdateIdempotencyFlagsForNonCyclicNodeTree(top_node);
-	}
 }
 
 void Unparser::Unparse(EvaluableNode *tree, EvaluableNode *parent, bool expanded_whitespace,
@@ -1637,32 +1627,19 @@ Parse(std::string_view code_string,
 	EvaluableNodeManager *enm, bool transactional_parse, std::string *original_source,
 	bool debug_sources, bool allow_file_loading)
 {
-	Parser pt(code_string, enm, transactional_parse, original_source, debug_sources, allow_file_loading);
-
-	EvaluableNode *top_node = pt.ParseCode();
-
-	pt.PreevaluateNodes(top_node);
-
-	return std::make_tuple(EvaluableNodeReference(top_node, true),
-		std::move(pt.warnings), pt.charOffsetStartOfLastCompletedCode, pt.codeComplete);
+	Parser parser(code_string, enm, transactional_parse, original_source, debug_sources, allow_file_loading);
+	EvaluableNode *top_node = parser.ParseCode();
+	parser.PreevaluateNodes(top_node);
+	return parser.ExtractResults(top_node);
 }
 
 std::string Unparse(EvaluableNode *tree,
 	bool expanded_whitespace, bool emit_attributes, bool sort_keys,
 	bool first_of_transactional_unparse, size_t starting_indentation, size_t max_length)
 {
-	Unparser upd;
-	upd.topNode = tree;
-	//if the top node needs cycle checks, then need to check all nodes in case there are
-	// multiple ways to get to one
-	upd.cycleFree = (tree == nullptr || !tree->GetNeedCycleCheck());
-	upd.preevaluationNeeded = false;
-	upd.emitAttributes = emit_attributes;
-	upd.sortKeys = sort_keys;
-	upd.transaction = first_of_transactional_unparse;
-	upd.maxLength = max_length;
-	upd.Unparse(tree, nullptr, expanded_whitespace, starting_indentation, starting_indentation > 0);
-	return upd.result;
+	Unparser unparser(tree, emit_attributes, sort_keys, first_of_transactional_unparse, max_length);
+	unparser.Unparse(tree, nullptr, expanded_whitespace, starting_indentation, starting_indentation > 0);
+	return unparser.ExtractResult();
 }
 
 EvaluableNodeReference ParseFromKeyString(std::string &code_string, EvaluableNodeManager *enm)
@@ -1752,4 +1729,4 @@ std::string UnparseToKeyString(EvaluableNode *tree)
 	return str;
 }
 
-}
+} //namespace EvaluableNodeParsing

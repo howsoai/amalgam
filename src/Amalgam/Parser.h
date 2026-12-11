@@ -21,8 +21,6 @@ namespace EvaluableNodeParsing
 	class Parser
 	{
 	public:
-		Parser();
-
 		Parser(std::string_view code_string, EvaluableNodeManager *enm,
 			bool transactional_parse, std::string *original_source,
 			bool debug_sources, bool allow_file_loading);
@@ -38,6 +36,22 @@ namespace EvaluableNodeParsing
 		{
 			return (pos + 1 >= code.size());
 		}
+
+		//Parses the next block of code and returns the top node
+		EvaluableNode *ParseCode(bool parsing_assoc_key = false);
+
+		//resolves any nodes that require preevaluation (such as assocs or circular references)
+		void PreevaluateNodes(EvaluableNode *&top_node);
+
+		//returns the results for the top_node with a move (no copy)
+		std::tuple<EvaluableNodeReference, std::vector<std::string>, size_t, bool>
+			ExtractResults(EvaluableNode *top_node)
+		{
+			return std::make_tuple(EvaluableNodeReference(top_node, true),
+				std::move(warnings), charOffsetStartOfLastCompletedCode, codeComplete);
+		}
+
+	protected:
 
 		//Skips whitespace and accumulates any attributes (e.g., labels, comments) on to target
 		void SkipWhitespaceAndAccumulateAttributes(EvaluableNode *target);
@@ -59,9 +73,6 @@ namespace EvaluableNodeParsing
 
 		//deallocates the current node in case there is an early exit or error
 		void FreeNode(EvaluableNode *node);
-
-		//Parses the next block of code and returns the top node
-		EvaluableNode *ParseCode(bool parsing_assoc_key = false);
 
 		inline size_t GetCurrentLineNumber()
 		{
@@ -90,9 +101,6 @@ namespace EvaluableNodeParsing
 
 		//given a path starting at path's parent, parses the path and returns the target location
 		EvaluableNode *GetNodeFromRelativeCodePath(EvaluableNode *path);
-
-		//resolves any nodes that require preevaluation (such as assocs or circular references)
-		void PreevaluateNodes(EvaluableNode *&top_node);
 
 		//string of the code currently being parsed
 		std::string_view code;
@@ -144,6 +152,16 @@ namespace EvaluableNodeParsing
 	class Unparser
 	{
 	public:
+		inline Unparser(EvaluableNode *tree, bool emit_attributes, bool sort_keys,
+			bool first_of_transactional_unparse, size_t max_length)
+			: topNode(tree), maxLength(max_length), emitAttributes(emit_attributes), sortKeys(sort_keys), transaction(first_of_transactional_unparse),
+			cycleFree(true), preevaluationNeeded(false)
+		{
+			//if the top node needs cycle checks, then need to check all nodes in case there are
+			// multiple ways to get to one
+			cycleFree = (tree == nullptr || !tree->GetNeedCycleCheck());
+		}
+
 		//appends to the string s that represents the code tree
 		//if expanded_whitespace, then it will add whitespace as appropriate to make it pretty
 		// each line is additionally indented by the number of spaces specified
@@ -152,6 +170,13 @@ namespace EvaluableNodeParsing
 		void Unparse(EvaluableNode *tree, EvaluableNode *parent, bool expanded_whitespace,
 			size_t indentation_depth, bool need_initial_indent);
 
+		//returns the result string with a move (no copy)
+		inline std::string ExtractResult()
+		{
+			return std::move(result);
+		}
+
+	protected:
 		//returns code that will get from location a to b.
 		EvaluableNode *GetCodeForPathToSharedNodeFromParentAToParentB(EvaluableNodeManager &enm,
 			EvaluableNode *shared_node, EvaluableNode *a_parent, EvaluableNode *b_parent);
@@ -178,12 +203,6 @@ namespace EvaluableNodeParsing
 		//maximum string length
 		size_t maxLength;
 
-		//if true, then the tree is cycle free and don't need to keep track of potential circular references
-		bool cycleFree;
-
-		//if true, then should be marked for preevaluation
-		bool preevaluationNeeded;
-
 		//if true, then emit comments, labels, concurrency, preevaluations, etc.
 		bool emitAttributes;
 
@@ -192,6 +211,12 @@ namespace EvaluableNodeParsing
 
 		//if true, then transaction unparsing
 		bool transaction;
+
+		//if true, then the tree is cycle free and don't need to keep track of potential circular references
+		bool cycleFree;
+
+		//if true, then should be marked for preevaluation
+		bool preevaluationNeeded;		
 	};
 
 	//Parses the code string and returns:

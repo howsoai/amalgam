@@ -21,9 +21,16 @@ namespace EvaluableNodeParsing
 	class Parser
 	{
 	public:
-		Parser(std::string_view code_string, EvaluableNodeManager *enm,
-			bool transactional_parse, std::string *original_source,
-			bool debug_sources, bool allow_file_loading, Parser *parent_parser = nullptr);
+
+		struct Buffers
+		{
+			std::vector<EvaluableNode *> preevaluationReferences;
+			EvaluableNode::ReferenceAssocType parentNodes;
+		};
+
+		Parser(std::string_view code_string, EvaluableNodeManager *enm, bool transactional_parse,
+			std::string *original_source, bool debug_sources, bool allow_file_loading,
+			Parser *parent_parser, Buffers *buffers);
 
 		//like Parse, but applies on the current object and only returns the first node
 		std::tuple<EvaluableNodeReference, std::vector<std::string>, size_t> ParseFirstNode();
@@ -124,13 +131,13 @@ namespace EvaluableNodeParsing
 		std::vector<EvaluableNode *> preevaluationNodes;
 
 		//contains a list of nodes that reference other nodes that need to be preevaluated
-		std::vector<EvaluableNode *> preevaluationReferences;
+		std::vector<EvaluableNode *> *preevaluationReferences;
 
 		//any warnings from parsing
 		std::vector<std::string> warnings;
 
 		//parentNodes contains each reference as the key and the parent as the value
-		EvaluableNode::ReferenceAssocType parentNodes;
+		EvaluableNode::ReferenceAssocType *parentNodes;
 
 		EvaluableNodeManager *evaluableNodeManager;
 

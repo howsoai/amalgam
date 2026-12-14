@@ -405,8 +405,9 @@ EntityExternalInterface::LoadEntityStatus AssetManager::LoadResourceViaTransacti
 
 	StringManipulation::RemoveBOMFromUTF8String(code_string);
 
+	EvaluableNodeParsing::Parser::Buffers buffers;
 	EvaluableNodeParsing::Parser parser(code_string, &entity->evaluableNodeManager, true,
-		&asset_params->resourcePath, debugSources, asset_params->loadExternalFiles);
+		&asset_params->resourcePath, debugSources, asset_params->loadExternalFiles, nullptr, &buffers);
 
 	auto [first_node, first_node_warnings, first_node_char_with_error] = parser.ParseFirstNode();
 	for(auto &w : first_node_warnings)

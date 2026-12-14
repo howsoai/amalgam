@@ -145,7 +145,7 @@ namespace EvaluableNodeParsing
 
 Parser::Parser(std::string_view code_string, EvaluableNodeManager *enm,
 	bool transactional_parse, std::string *original_source,
-	bool debug_sources, bool allow_file_loading, Parser *parent_parser)
+	bool debug_sources, bool allow_file_loading, Parser *parent_parser, Buffers *buffers)
 {
 	code = code_string;
 	pos = 0;
@@ -154,6 +154,18 @@ Parser::Parser(std::string_view code_string, EvaluableNodeManager *enm,
 	numOpenParenthesis = 0;
 
 	parentParser = parent_parser;
+
+	//grab the buffers from either parent_parser or buffers as appropriate
+	if(parent_parser == nullptr)
+	{
+		preevaluationReferences = &buffers->preevaluationReferences;
+		parentNodes = &buffers->parentNodes;
+	}
+	else
+	{
+		preevaluationReferences = parent_parser->preevaluationReferences;
+		parentNodes = parent_parser->parentNodes;
+	}
 
 	if(original_source != nullptr)
 	{
@@ -190,11 +202,11 @@ std::tuple<EvaluableNodeReference, std::vector<std::string>, size_t> Parser::Par
 std::tuple<EvaluableNodeReference, std::vector<std::string>, size_t> Parser::ParseNextTransactionalBlock()
 {
 	preevaluationNodes.clear();
-	preevaluationReferences.clear();
-	parentNodes.clear();
+	preevaluationReferences->clear();
+	parentNodes->clear();
 	//since the type of parentNodes can be expensive to iterate over, reduce the size
 #ifndef USE_STL_HASH_MAPS
-	parentNodes.shrink_to_fit();
+	parentNodes->shrink_to_fit();
 #endif
 
 	EvaluableNode *top_node = ParseCode();
@@ -230,10 +242,10 @@ EvaluableNode *Parser::ParseCode(bool parsing_assoc_key)
 				if(cur_node == nullptr)
 					break;
 
-				const auto &parent = parentNodes.find(cur_node);
+				const auto &parent = parentNodes->find(cur_node);
 
 				//if no parent, then all finished
-				if(parent == end(parentNodes) || parent->second == nullptr)
+				if(parent == end(*parentNodes) || parent->second == nullptr)
 					break;
 
 				//jump up to the parent node
@@ -275,10 +287,10 @@ EvaluableNode *Parser::ParseCode(bool parsing_assoc_key)
 				}
 			}
 
-			const auto &parent = parentNodes.find(cur_node);
+			const auto &parent = parentNodes->find(cur_node);
 
 			//if no parent, then all finished
-			if(parent == end(parentNodes) || parent->second == nullptr)
+			if(parent == end(*parentNodes) || parent->second == nullptr)
 				break;
 
 			//jump up to the parent node
@@ -344,7 +356,7 @@ EvaluableNode *Parser::ParseCode(bool parsing_assoc_key)
 				}
 			}
 
-			parentNodes[n] = cur_node;
+			(*parentNodes)[n] = cur_node;
 
 			//if it's not immediate, then descend into that part of the tree, resetting parent index counter
 			if(!IsEvaluableNodeTypeTerminalNode(n->GetType()))
@@ -414,7 +426,7 @@ void Parser::PreevaluateNodes(EvaluableNode *&top_node)
 		{
 			//find the node's parent in order to set it to target
 			EvaluableNode *parent = nullptr;
-			parent = parentNodes[node];
+			parent = (*parentNodes)[node];
 			if(parent == nullptr)
 			{
 				top_node = replacement;
@@ -465,7 +477,7 @@ void Parser::PreevaluateNodes(EvaluableNode *&top_node)
 		auto node_type = n->GetType();
 		if(node_type == ENT_GET || node_type == ENT_TARGET)
 		{
-			preevaluationReferences.push_back(n);
+			preevaluationReferences->push_back(n);
 		}
 		else if(node_type == ENT_LOAD)
 		{
@@ -545,7 +557,7 @@ void Parser::PreevaluateNodes(EvaluableNode *&top_node)
 
 				auto append_mcn = ocn[i]->GetMappedChildNodesView();
 				for(auto cn : append_mcn | std::views::values)
-					parentNodes[cn] = result_node;
+					(*parentNodes)[cn] = result_node;
 
 				result_node->AppendMappedChildNodes(append_mcn);
 			}
@@ -554,13 +566,13 @@ void Parser::PreevaluateNodes(EvaluableNode *&top_node)
 				if(result_node->IsOrderedArray())
 					result_node->AppendOrderedChildNode(ocn[i]);
 
-				parentNodes[ocn[i]] = result_node;
+				(*parentNodes)[ocn[i]] = result_node;
 			}
 			else //ocn[i] is ordered
 			{
 				auto &append_ocn = ocn[i]->GetOrderedChildNodesReference();
 				for(auto cn : append_ocn)
-					parentNodes[cn] = result_node;
+					(*parentNodes)[cn] = result_node;
 
 				result_node->AppendOrderedChildNodes(ocn[i]->GetOrderedChildNodesReference());
 			}
@@ -569,15 +581,10 @@ void Parser::PreevaluateNodes(EvaluableNode *&top_node)
 		replace_node(append_node, result_node);
 	}
 
-	if(parentParser != nullptr)
+	//only the parent-most parser should replace references and update flags
+	if(parentParser == nullptr)
 	{
-		parentParser->preevaluationReferences.insert(parentParser->preevaluationReferences.end(),
-			std::make_move_iterator(preevaluationReferences.begin()),
-			std::make_move_iterator(preevaluationReferences.end()));
-	}
-	else //top-level parser
-	{
-		for(auto &n : preevaluationReferences)
+		for(auto &n : *preevaluationReferences)
 		{
 			if(n == nullptr)
 				continue;
@@ -1056,8 +1063,8 @@ EvaluableNode *Parser::GetNodeFromRelativeCodePath(EvaluableNode *path)
 			size_t target_steps = static_cast<size_t>(step_value);
 			for(size_t i = 0; i < target_steps; i++)
 			{
-				auto found = parentNodes.find(result);
-				if(found == end(parentNodes))
+				auto found = parentNodes->find(result);
+				if(found == end(*parentNodes))
 					return nullptr;
 
 				result = found->second;
@@ -1068,8 +1075,8 @@ EvaluableNode *Parser::GetNodeFromRelativeCodePath(EvaluableNode *path)
 			//climb up to the top
 			while(true)
 			{
-				auto found = parentNodes.find(result);
-				if(found == end(parentNodes))
+				auto found = parentNodes->find(result);
+				if(found == end(*parentNodes))
 					break;
 
 				result = found->second;
@@ -1650,13 +1657,12 @@ void Unparser::AppendAssocKeyValuePair(StringInternPool::StringID key_sid, Evalu
 }
 
 std::tuple<EvaluableNodeReference, std::vector<std::string>, size_t, bool>
-Parse(std::string_view code_string,
-	EvaluableNodeManager *enm, bool transactional_parse, std::string *original_source,
+Parse(std::string_view code_string, EvaluableNodeManager *enm, bool transactional_parse, std::string *original_source,
 	bool debug_sources, bool allow_file_loading, Parser *parent_parser)
 {
-	//TODO 26457: define storage here and pass in if parent_parser is specified
-	Parser parser(code_string, enm,
-		transactional_parse, original_source, debug_sources, allow_file_loading, parent_parser);
+	Parser::Buffers buffers;
+	Parser parser(code_string, enm, transactional_parse, original_source, debug_sources, allow_file_loading,
+		parent_parser, &buffers);
 	EvaluableNode *top_node = parser.ParseCode();
 	parser.PreevaluateNodes(top_node);
 	return parser.ExtractResults(top_node);

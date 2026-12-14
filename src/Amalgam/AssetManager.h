@@ -26,6 +26,7 @@ const std::string FILE_EXTENSION_COMPRESSED_AMALGAM_CODE("caml");
 
 //forward declarations:
 class AssetManager;
+class EvaluableNodeParsing::Parser;
 
 extern AssetManager asset_manager;
 
@@ -169,8 +170,10 @@ public:
 
 	//Returns the code to the corresponding entity specified by asset_params using enm
 	//Additionally returns the updated resource_base_path for the file, as well as the status
+	//if called from a parser loading multiple modules, specifying parent_parser allows for references
+	// to be completed across modules
 	EvaluableNodeReference LoadResource(AssetParameters *asset_params, EvaluableNodeManager *enm,
-		EntityExternalInterface::LoadEntityStatus &status);
+		EntityExternalInterface::LoadEntityStatus &status, EvaluableNodeParsing::Parser *parent_parser = nullptr);
 
 	//loads the resource specified by asset_params into entity via transactional execution
 	EntityExternalInterface::LoadEntityStatus LoadResourceViaTransactionalExecution(AssetParameters *asset_params, Entity *entity,

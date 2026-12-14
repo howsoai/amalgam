@@ -23,7 +23,7 @@ namespace EvaluableNodeParsing
 	public:
 		Parser(std::string_view code_string, EvaluableNodeManager *enm,
 			bool transactional_parse, std::string *original_source,
-			bool debug_sources, bool allow_file_loading);
+			bool debug_sources, bool allow_file_loading, Parser *parent_parser = nullptr);
 
 		//like Parse, but applies on the current object and only returns the first node
 		std::tuple<EvaluableNodeReference, std::vector<std::string>, size_t> ParseFirstNode();
@@ -137,6 +137,8 @@ namespace EvaluableNodeParsing
 		//offset of the last code that was properly completed
 		size_t charOffsetStartOfLastCompletedCode;
 
+		Parser *parentParser;
+
 		//if true, will prepend debug sources to node comments
 		bool debugSources;
 
@@ -232,7 +234,7 @@ namespace EvaluableNodeParsing
 	std::tuple<EvaluableNodeReference, std::vector<std::string>, size_t, bool>
 		Parse(std::string_view code_string, EvaluableNodeManager *enm,
 		bool transactional_parse = false, std::string *original_source = nullptr,
-			bool debug_sources = false, bool allow_file_loading = false);
+			bool debug_sources = false, bool allow_file_loading = false, Parser *parent_parser = nullptr);
 
 	//Returns a string that represents the tree
 	// if expanded_whitespace, will emit additional whitespace to make it easier to read

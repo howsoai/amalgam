@@ -9,6 +9,7 @@
 #include "FileSupportJSON.h"
 #include "FileSupportYAML.h"
 #include "Interpreter.h"
+#include "Parser.h"
 #include "PlatformSpecific.h"
 
 //system headers:
@@ -252,7 +253,7 @@ std::tuple<std::string, std::string, bool> AssetManager::GetFileStatus(std::stri
 }
 
 EvaluableNodeReference AssetManager::LoadResource(AssetParameters *asset_params, EvaluableNodeManager *enm,
-	EntityExternalInterface::LoadEntityStatus &status)
+	EntityExternalInterface::LoadEntityStatus &status, EvaluableNodeParsing::Parser *parent_parser)
 {
 	//load this entity based on file_type
 	if(asset_params->resourceType == FILE_EXTENSION_AMALGAM || asset_params->resourceType == FILE_EXTENSION_AMLG_METADATA)
@@ -277,7 +278,7 @@ EvaluableNodeReference AssetManager::LoadResource(AssetParameters *asset_params,
 
 		auto [node, warnings, char_with_error, code_complete]
 			= EvaluableNodeParsing::Parse(code, enm, asset_params->transactional,
-				&asset_params->resourcePath, debugSources, asset_params->loadExternalFiles);
+				&asset_params->resourcePath, debugSources, asset_params->loadExternalFiles, parent_parser);
 		for(auto &w : warnings)
 			std::cerr << w << std::endl;
 		return node;
@@ -337,7 +338,7 @@ EvaluableNodeReference AssetManager::LoadResource(AssetParameters *asset_params,
 
 		auto [node, warnings, char_with_error, code_complete]
 			= EvaluableNodeParsing::Parse(code_string, enm, asset_params->transactional,
-			&asset_params->resourcePath, debugSources, asset_params->loadExternalFiles);
+			&asset_params->resourcePath, debugSources, asset_params->loadExternalFiles, parent_parser);
 		for(auto &w : warnings)
 			std::cerr << w << std::endl;
 		return node;

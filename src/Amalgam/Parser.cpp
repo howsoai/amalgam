@@ -145,13 +145,15 @@ namespace EvaluableNodeParsing
 
 Parser::Parser(std::string_view code_string, EvaluableNodeManager *enm,
 	bool transactional_parse, std::string *original_source,
-	bool debug_sources, bool allow_file_loading)
+	bool debug_sources, bool allow_file_loading, Parser *parent_parser)
 {
 	code = code_string;
 	pos = 0;
 	lineNumber = 0;
 	lineStartPos = 0;
 	numOpenParenthesis = 0;
+
+	parentParser = parent_parser;
 
 	if(original_source != nullptr)
 	{
@@ -502,7 +504,7 @@ void Parser::PreevaluateNodes(EvaluableNode *&top_node)
 			asset_params.UpdateResources();
 
 			EntityExternalInterface::LoadEntityStatus status;
-			EvaluableNode *new_code = asset_manager.LoadResource(&asset_params, evaluableNodeManager, status);
+			EvaluableNode *new_code = asset_manager.LoadResource(&asset_params, evaluableNodeManager, status, this);
 
 			replace_node(n, new_code);
 			continue;
@@ -541,45 +543,61 @@ void Parser::PreevaluateNodes(EvaluableNode *&top_node)
 				if(!result_node->IsAssociativeArray())
 					result_node->ConvertListToNumberedAssoc();
 
-				result_node->AppendMappedChildNodes(ocn[i]->GetMappedChildNodesView());
+				auto append_mcn = ocn[i]->GetMappedChildNodesView();
+				for(auto cn : append_mcn | std::views::values)
+					parentNodes[cn] = result_node;
+
+				result_node->AppendMappedChildNodes(append_mcn);
 			}
 			else if(ocn[i]->IsTerminal())
 			{
 				if(result_node->IsOrderedArray())
 					result_node->AppendOrderedChildNode(ocn[i]);
-				//don't append to a mapped node without a key
+
+				parentNodes[ocn[i]] = result_node;
 			}
 			else //ocn[i] is ordered
 			{
-				if(result_node->IsOrderedArray())
-					result_node->AppendOrderedChildNodes(ocn[i]->GetOrderedChildNodesReference());
-				//don't append to a mapped node without keys
+				auto &append_ocn = ocn[i]->GetOrderedChildNodesReference();
+				for(auto cn : append_ocn)
+					parentNodes[cn] = result_node;
+
+				result_node->AppendOrderedChildNodes(ocn[i]->GetOrderedChildNodesReference());
 			}
 		}
 
 		replace_node(append_node, result_node);
 	}
 
-	for(auto &n : preevaluationReferences)
+	if(parentParser != nullptr)
 	{
-		if(n == nullptr)
-			continue;
-
-		EvaluableNode *target = GetNodeFromRelativeCodePath(n);
-		if(target == nullptr) [[unlikely]]
-			EmitWarning("Could not resolve location, using null instead");
-
-		replace_node(n, target);
+		parentParser->preevaluationReferences.insert(parentParser->preevaluationReferences.end(),
+			std::make_move_iterator(preevaluationReferences.begin()),
+			std::make_move_iterator(preevaluationReferences.end()));
 	}
+	else //top-level parser
+	{
+		for(auto &n : preevaluationReferences)
+		{
+			if(n == nullptr)
+				continue;
 
-	if(any_nodes_changed)
-	{
-		EvaluableNodeManager::UpdateFlagsForNodeTree(top_node);
-	}
-	else
-	{
-		if(top_node != nullptr)
-			EvaluableNodeManager::UpdateIdempotencyFlagsForNonCyclicNodeTree(top_node);
+			EvaluableNode *target = GetNodeFromRelativeCodePath(n);
+			if(target == nullptr) [[unlikely]]
+				EmitWarning("Could not resolve location, using null instead");
+
+			replace_node(n, target);
+		}
+
+		if(any_nodes_changed)
+		{
+			EvaluableNodeManager::UpdateFlagsForNodeTree(top_node);
+		}
+		else
+		{
+			if(top_node != nullptr)
+				EvaluableNodeManager::UpdateIdempotencyFlagsForNonCyclicNodeTree(top_node);
+		}
 	}
 }
 
@@ -1634,9 +1652,11 @@ void Unparser::AppendAssocKeyValuePair(StringInternPool::StringID key_sid, Evalu
 std::tuple<EvaluableNodeReference, std::vector<std::string>, size_t, bool>
 Parse(std::string_view code_string,
 	EvaluableNodeManager *enm, bool transactional_parse, std::string *original_source,
-	bool debug_sources, bool allow_file_loading)
+	bool debug_sources, bool allow_file_loading, Parser *parent_parser)
 {
-	Parser parser(code_string, enm, transactional_parse, original_source, debug_sources, allow_file_loading);
+	//TODO 26457: define storage here and pass in if parent_parser is specified
+	Parser parser(code_string, enm,
+		transactional_parse, original_source, debug_sources, allow_file_loading, parent_parser);
 	EvaluableNode *top_node = parser.ParseCode();
 	parser.PreevaluateNodes(top_node);
 	return parser.ExtractResults(top_node);

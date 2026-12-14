@@ -120,13 +120,15 @@ namespace EvaluableNodeParsing
 		//Original source (e.g., file if applicable)
 		std::string originalSource;
 
-		//contains a list of nodes that need to be preevaluate on parsing
+		//contains a list of nodes files that need to be preevaluated
 		std::vector<EvaluableNode *> preevaluationNodes;
+
+		//contains a list of nodes that reference other nodes that need to be preevaluated
+		std::vector<EvaluableNode *> preevaluationReferences;
 
 		//any warnings from parsing
 		std::vector<std::string> warnings;
 
-//TODO 26421: change this into a stack, then only populate as an assoc if needed for preprocessor
 		//parentNodes contains each reference as the key and the parent as the value
 		EvaluableNode::ReferenceAssocType parentNodes;
 

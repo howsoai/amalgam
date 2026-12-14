@@ -188,6 +188,7 @@ std::tuple<EvaluableNodeReference, std::vector<std::string>, size_t> Parser::Par
 std::tuple<EvaluableNodeReference, std::vector<std::string>, size_t> Parser::ParseNextTransactionalBlock()
 {
 	preevaluationNodes.clear();
+	preevaluationReferences.clear();
 	parentNodes.clear();
 	//since the type of parentNodes can be expensive to iterate over, reduce the size
 #ifndef USE_STL_HASH_MAPS
@@ -462,11 +463,7 @@ void Parser::PreevaluateNodes(EvaluableNode *&top_node)
 		auto node_type = n->GetType();
 		if(node_type == ENT_GET || node_type == ENT_TARGET)
 		{
-			EvaluableNode *target = GetNodeFromRelativeCodePath(n);
-			if(target == nullptr) [[unlikely]]
-				EmitWarning("Could not resolve location, using null instead");
-
-			replace_node(n, target);
+			preevaluationReferences.push_back(n);
 		}
 		else if(node_type == ENT_LOAD)
 		{
@@ -561,6 +558,18 @@ void Parser::PreevaluateNodes(EvaluableNode *&top_node)
 		}
 
 		replace_node(append_node, result_node);
+	}
+
+	for(auto &n : preevaluationReferences)
+	{
+		if(n == nullptr)
+			continue;
+
+		EvaluableNode *target = GetNodeFromRelativeCodePath(n);
+		if(target == nullptr) [[unlikely]]
+			EmitWarning("Could not resolve location, using null instead");
+
+		replace_node(n, target);
 	}
 
 	if(any_nodes_changed)

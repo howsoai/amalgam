@@ -490,7 +490,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_SET_RAND_SEED(EvaluableNod
 
 	auto seed_node = InterpretNodeForImmediateUse(ocn[0]);
 	std::string seed_string;
-	if(seed_node != nullptr && seed_node->GetType() == ENT_STRING)
+	if(EvaluableNode::GetNodeType(seed_node) == ENT_STRING)
 		seed_string = seed_node->GetStringView();
 	else
 		seed_string = EvaluableNodeParsing::Unparse(seed_node, false, false, true);
@@ -630,7 +630,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_SET_ENTITY_RAND_SEED(Evalu
 	//the opcode parameter index of the seed
 	auto seed_node = InterpretNode(ocn[num_params > 1 ? 1 : 0], immediate_result.ToSimplestNodeValue());
 	std::string seed_string;
-	if(seed_node != nullptr && seed_node->GetType() == ENT_STRING)
+	if(EvaluableNode::GetNodeType(seed_node) == ENT_STRING)
 		seed_string = seed_node->GetStringView();
 	else
 		seed_string = EvaluableNodeParsing::Unparse(seed_node, false, false, true);

@@ -208,13 +208,7 @@ union EvaluableNodeImmediateValue
 	//copies the value from en and returns the EvaluableNodeConcreteValueType
 	inline EvaluableNodeImmediateValueType CopyValueFromEvaluableNode(EvaluableNode *en)
 	{
-		if(en == nullptr)
-		{
-			number = std::numeric_limits<double>::quiet_NaN();
-			return ENIVT_NULL;
-		}
-
-		auto en_type = en->GetType();
+		auto en_type = EvaluableNode::GetNodeType(en);
 		if(en_type == ENT_NULL)
 		{
 			number = std::numeric_limits<double>::quiet_NaN();

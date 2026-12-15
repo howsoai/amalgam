@@ -2169,7 +2169,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_ZIP(EvaluableNode *en, Eva
 	if(value_list != nullptr)
 		result.UpdatePropertiesBasedOnAttachedNode(value_list, true);
 
-	bool value_list_is_a_list = (value_list != nullptr && value_list->GetType() == ENT_LIST);
+	bool value_list_is_a_list = (EvaluableNode::GetNodeType(value_list) == ENT_LIST);
 	bool free_value_list_node = false;
 
 	bool combine_with_addition = false;
@@ -2188,7 +2188,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_ZIP(EvaluableNode *en, Eva
 
 				for(size_t i = 0; i < 2; i++)
 				{
-					if(function_ocn[i] != nullptr && function_ocn[i]->GetType() == ENT_CURRENT_VALUE)
+					if(EvaluableNode::GetNodeType(function_ocn[i]) == ENT_CURRENT_VALUE)
 					{
 						auto &cv_ocn = function_ocn[i]->GetOrderedChildNodesReference();
 						if(cv_ocn.size() >= 1 && EvaluableNode::ToNumber(cv_ocn[0]) == 1.0)

@@ -235,8 +235,8 @@ __forceinline bool EvaluableNode::HasMetadata()
 
 inline bool EvaluableNode::AreShallowEqual(EvaluableNode *a, EvaluableNode *b)
 {
-	EvaluableNodeType a_type = (a == nullptr ? ENT_NULL : a->GetType());
-	EvaluableNodeType b_type = (b == nullptr ? ENT_NULL : b->GetType());
+	EvaluableNodeType a_type = EvaluableNode::GetNodeType(a);
+	EvaluableNodeType b_type = EvaluableNode::GetNodeType(b);
 
 	//check both types are the same
 	if(a_type != b_type)
@@ -287,10 +287,7 @@ inline bool EvaluableNode::AreDeepEqual(EvaluableNode *a, EvaluableNode *b)
 
 __forceinline bool EvaluableNode::CanRepresentValueAsANumber(EvaluableNode *e)
 {
-	if(e == nullptr)
-		return true;
-
-	switch(e->GetType())
+	switch(EvaluableNode::GetNodeType(e))
 	{
 	case ENT_BOOL:
 	case ENT_NUMBER:

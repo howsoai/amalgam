@@ -163,9 +163,7 @@ public:
 	//Returns true if the node is some form of associative array
 	static __forceinline bool IsAssociativeArray(EvaluableNode *n)
 	{
-		if(n == nullptr)
-			return false;
-		return n->IsAssociativeArray();
+		return DoesEvaluableNodeTypeUseAssocData(GetNodeType(n));
 	}
 
 	//returns true if the type is immediate
@@ -199,17 +197,13 @@ public:
 	//returns true if the node is some form of ordered array
 	static __forceinline bool IsOrderedArray(EvaluableNode *n)
 	{
-		if(n == nullptr)
-			return false;
-		return n->IsOrderedArray();
+		return (n != nullptr && n->IsOrderedArray());
 	}
 
 	//returns true if the node is a string
 	static __forceinline bool IsString(EvaluableNode *n)
 	{
-		if(n == nullptr)
-			return false;
-		return n->GetType() == ENT_STRING;
+		return GetNodeType(n) == ENT_STRING;
 	}
 
 	//returns true if the EvaluableNode is of a query type
@@ -281,10 +275,7 @@ public:
 	//returns true if the node can directly be interpreted as a number
 	static __forceinline bool IsNumericOrNull(EvaluableNode *e)
 	{
-		if(e == nullptr)
-			return true;
-
-		auto type = e->GetType();
+		auto type = GetNodeType(e);
 		if(type == ENT_NUMBER || type == ENT_NULL)
 			return true;
 
@@ -376,6 +367,15 @@ public:
 		AmlgAssert(type != ENT_DEALLOCATED);
 	#endif
 		return type;
+	}
+
+	//returns the type of node n by value, even if it is nullptr
+	__forceinline static EvaluableNodeType GetNodeType(EvaluableNode *n)
+	{
+	#ifdef AMALGAM_FAST_MEMORY_INTEGRITY
+		AmlgAssert(n == nullptr || type != ENT_DEALLOCATED);
+	#endif
+		return (n != nullptr ? n->type : ENT_NULL);
 	}
 
 	//returns true if the node is currently deallocated

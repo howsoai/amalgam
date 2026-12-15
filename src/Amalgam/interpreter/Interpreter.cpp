@@ -363,7 +363,7 @@ EvaluableNodeReference Interpreter::InterpretNode(EvaluableNode *en, EvaluableNo
 #endif
 
 	//get corresponding opcode taking into account resource constraints
-	EvaluableNodeType ent = (en != nullptr ? en->GetType() : ENT_NULL);
+	EvaluableNodeType ent = EvaluableNode::GetNodeType(en);
 	if(AreExecutionResourcesExhausted(true)) [[unlikely]]
 		ent = ENT_NULL;
 

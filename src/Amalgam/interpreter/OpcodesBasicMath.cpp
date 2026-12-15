@@ -1012,7 +1012,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MAX(EvaluableNode *en, Eva
 	for(auto &cn : ocn)
 	{
 		double cur_value = InterpretNodeIntoNumberValue(cn);
-		//use less than or equal to make sure infinities are captured properly
+		//use greater than or equal to make sure infinities are captured properly
 		if(cur_value >= result_value)
 		{
 			value_found = true;

@@ -1012,7 +1012,8 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MAX(EvaluableNode *en, Eva
 	for(auto &cn : ocn)
 	{
 		double cur_value = InterpretNodeIntoNumberValue(cn);
-		if(cur_value > result_value)
+		//use greater than or equal to make sure infinities are captured properly
+		if(cur_value >= result_value)
 		{
 			value_found = true;
 			result_value = cur_value;
@@ -1080,7 +1081,8 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MIN(EvaluableNode *en, Eva
 	for(auto &cn : ocn)
 	{
 		auto cur_value = InterpretNodeIntoNumberValue(cn);
-		if(cur_value < result_value)
+		//use less than or equal to make sure infinities are captured properly
+		if(cur_value <= result_value)
 		{
 			value_found = true;
 			result_value = cur_value;
@@ -1136,8 +1138,8 @@ EvaluableNodeReference GetIndexMinMaxFromAssoc(EvaluableNodeReference interprete
 		if(cur_value == candidate_value)
 		{
 			max_keys.push_back(cur_key);
-			// If all child nodes are the max/min value, we never fall into the other case.
-			// So we need to set value_found here.
+			//if all child nodes are the max/min value, we never fall into the other case.
+			// so set value_found here.
 			value_found = true;
 		}
 		else if(compare(cur_value, candidate_value))
@@ -1188,8 +1190,8 @@ EvaluableNodeReference GetIndexMinMaxFromList(EvaluableNode *en, EvaluableNodeMa
 		if(cur_value == result_value)
 		{
 			max_indices.push_back(i);
-			// If all child nodes are the max/min value, we never fall into the other case.
-			// So we need to set value_found here.
+			//if all child nodes are the max/min value, we never fall into the other case.
+			// so set value_found here.
 			value_found = true;
 		}
 		else if(compare(cur_value, result_value))
@@ -1222,7 +1224,7 @@ EvaluableNodeReference GetIndexMinMaxFromRemainingArgList(EvaluableNode *en, Int
 	if(ocn.size() == 0) [[unlikely]]
 		return EvaluableNodeReference::Null();
 
-	// First node has already been interpreted and thus needs different handling
+	//first node has already been interpreted and thus needs different handling
 	double candidate_zero = EvaluableNode::ToNumber(ocn[0]);
 	if(!FastIsNaN(candidate_zero))
 	{
@@ -1238,8 +1240,8 @@ EvaluableNodeReference GetIndexMinMaxFromRemainingArgList(EvaluableNode *en, Int
 		if(cur_value == result_value)
 		{
 			max_indices.push_back(i);
-			// If all child nodes are the max/min value, we never fall into the other case.
-			// So we need to set value_found here.
+			//if all child nodes are the max/min value, we never fall into the other case.
+			// so set value_found here.
 			value_found = true;
 		}
 		else if(compare(cur_value, result_value))

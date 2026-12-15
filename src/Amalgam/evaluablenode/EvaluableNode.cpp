@@ -65,10 +65,7 @@ int EvaluableNode::Compare(EvaluableNode *a, EvaluableNode *b)
 
 bool EvaluableNode::ToBool(EvaluableNode *n)
 {
-	if(n == nullptr)
-		return false;
-
-	EvaluableNodeType node_type = n->GetType();
+	EvaluableNodeType node_type = GetNodeType(n);
 	if(DoesEvaluableNodeTypeUseNullData(node_type))
 		return false;
 
@@ -110,10 +107,7 @@ StringInternPool::StringID EvaluableNode::BoolToStringID(bool value, bool key_st
 
 double EvaluableNode::ToNumber(EvaluableNode *e, double value_if_null)
 {
-	if(e == nullptr)
-		return value_if_null;
-
-	auto e_type = e->GetType();
+	auto e_type = GetNodeType(e);
 
 	//check the most common case first
 	if(e_type == ENT_NUMBER)
@@ -388,22 +382,11 @@ bool EvaluableNode::IsNodeValid()
 void EvaluableNode::InitializeType(EvaluableNode *n, bool copy_metadata)
 {
 	attributes = static_cast<AttributeStorageType>(Attribute::NONE);
-	if(n == nullptr)
-	{
-		type = ENT_NULL;
-		value.numberAndNullValueContainer.numberValue = std::numeric_limits<double>::quiet_NaN();
-		return;
-	}
-
-	type = n->GetType();
+	type = EvaluableNode::GetNodeType(n);
 
 #ifdef AMALGAM_FAST_MEMORY_INTEGRITY
 	AmlgAssert(IsEvaluableNodeTypeValid(type));
 #endif
-
-	//child nodes were copied, so propagate flags
-	SetIsIdempotent(n->GetIsIdempotent());
-	SetNeedCycleCheck(n->GetNeedCycleCheck());
 
 	if(DoesEvaluableNodeTypeUseAssocData(type))
 	{
@@ -437,6 +420,10 @@ void EvaluableNode::InitializeType(EvaluableNode *n, bool copy_metadata)
 	{
 		AnnotationsAndComments::Construct(value.numberAndNullValueContainer.annotationsAndComments);
 		value.numberAndNullValueContainer.numberValue = std::numeric_limits<double>::quiet_NaN();
+
+		//don't need any extra logic below
+		if(n == nullptr)
+			return;
 	}
 	else if(DoesEvaluableNodeTypeUseBoolData(type))
 	{
@@ -459,6 +446,10 @@ void EvaluableNode::InitializeType(EvaluableNode *n, bool copy_metadata)
 		value.orderedChildNodes = n->GetOrderedChildNodesReference();
 	}
 
+	//child nodes were copied, so propagate flags
+	SetIsIdempotent(n->GetIsIdempotent());
+	SetNeedCycleCheck(n->GetNeedCycleCheck());
+
 	if(copy_metadata)
 		CopyMetadataFrom(n);
 }
@@ -469,15 +460,7 @@ void EvaluableNode::CopyValueFrom(EvaluableNode *n)
 	if(n == this) [[unlikely]]
 		return;
 
-	if(n == nullptr)
-	{
-		ClearOrderedChildNodes();
-		ClearMappedChildNodes();
-		SetType(ENT_NULL, false);
-		return;
-	}
-
-	auto cur_type = n->GetType();
+	auto cur_type = GetNodeType(n);
 
 #ifdef AMALGAM_FAST_MEMORY_INTEGRITY
 	AmlgAssert(IsEvaluableNodeTypeValid(cur_type));
@@ -514,7 +497,7 @@ void EvaluableNode::CopyValueFrom(EvaluableNode *n)
 			SetOrderedChildNodes(n_ocn, n->GetNeedCycleCheck(), n->GetIsIdempotent());
 	}
 
-	SetIsIdempotent(n->GetIsIdempotent());
+	SetIsIdempotent(n == nullptr || n->GetIsIdempotent());
 }
 
 void EvaluableNode::CopyMetadataFrom(EvaluableNode *n)
@@ -1486,14 +1469,7 @@ size_t EvaluableNode::GetDeepSizeNoCycles(EvaluableNode *n)
 
 void EvaluableNodeImmediateValueWithType::CopyValueFromEvaluableNode(EvaluableNode *en, EvaluableNodeManager *enm)
 {
-	if(en == nullptr)
-	{
-		nodeType = ENIVT_NULL;
-		nodeValue = EvaluableNodeImmediateValue(std::numeric_limits<double>::quiet_NaN());
-		return;
-	}
-
-	auto en_type = en->GetType();
+	auto en_type = EvaluableNode::GetNodeType(en);
 	if(en_type == ENT_NULL)
 	{
 		nodeType = ENIVT_NULL;

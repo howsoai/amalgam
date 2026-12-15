@@ -21,9 +21,17 @@ namespace EvaluableNodeParsing
 	class Parser
 	{
 	public:
-		Parser(std::string_view code_string, EvaluableNodeManager *enm,
-			bool transactional_parse, std::string *original_source,
-			bool debug_sources, bool allow_file_loading);
+
+		//buffers that are shared across nested parsers when amalgam files are loaded inline
+		struct Buffers
+		{
+			std::vector<EvaluableNode *> preevaluationReferences;
+			EvaluableNode::ReferenceAssocType parentNodes;
+		};
+
+		Parser(std::string_view code_string, EvaluableNodeManager *enm, bool transactional_parse,
+			std::string *original_source, bool debug_sources, bool allow_file_loading,
+			Parser *parent_parser, Buffers *buffers);
 
 		//like Parse, but applies on the current object and only returns the first node
 		std::tuple<EvaluableNodeReference, std::vector<std::string>, size_t> ParseFirstNode();
@@ -44,7 +52,7 @@ namespace EvaluableNodeParsing
 		void PreevaluateNodes(EvaluableNode *&top_node);
 
 		//returns the results for the top_node with a move (no copy)
-		std::tuple<EvaluableNodeReference, std::vector<std::string>, size_t, bool>
+		inline std::tuple<EvaluableNodeReference, std::vector<std::string>, size_t, bool>
 			ExtractResults(EvaluableNode *top_node)
 		{
 			return std::make_tuple(EvaluableNodeReference(top_node, true),
@@ -120,20 +128,24 @@ namespace EvaluableNodeParsing
 		//Original source (e.g., file if applicable)
 		std::string originalSource;
 
-		//contains a list of nodes that need to be preevaluate on parsing
+		//contains a list of nodes files that need to be preevaluated
 		std::vector<EvaluableNode *> preevaluationNodes;
+
+		//contains a list of nodes that reference other nodes that need to be preevaluated
+		std::vector<EvaluableNode *> *preevaluationReferences;
 
 		//any warnings from parsing
 		std::vector<std::string> warnings;
 
-//TODO 26421: change this into a stack, then only populate as an assoc if needed for preprocessor
 		//parentNodes contains each reference as the key and the parent as the value
-		EvaluableNode::ReferenceAssocType parentNodes;
+		EvaluableNode::ReferenceAssocType *parentNodes;
 
 		EvaluableNodeManager *evaluableNodeManager;
 
 		//offset of the last code that was properly completed
 		size_t charOffsetStartOfLastCompletedCode;
+
+		Parser *parentParser;
 
 		//if true, will prepend debug sources to node comments
 		bool debugSources;
@@ -230,7 +242,7 @@ namespace EvaluableNodeParsing
 	std::tuple<EvaluableNodeReference, std::vector<std::string>, size_t, bool>
 		Parse(std::string_view code_string, EvaluableNodeManager *enm,
 		bool transactional_parse = false, std::string *original_source = nullptr,
-			bool debug_sources = false, bool allow_file_loading = false);
+			bool debug_sources = false, bool allow_file_loading = false, Parser *parent_parser = nullptr);
 
 	//Returns a string that represents the tree
 	// if expanded_whitespace, will emit additional whitespace to make it easier to read

@@ -26,7 +26,7 @@ const std::string FILE_EXTENSION_COMPRESSED_AMALGAM_CODE("caml");
 
 //forward declarations:
 class AssetManager;
-class EvaluableNodeParsing::Parser;
+namespace EvaluableNodeParsing { class Parser; }
 
 extern AssetManager asset_manager;
 

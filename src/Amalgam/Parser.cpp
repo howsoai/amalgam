@@ -435,7 +435,8 @@ void Parser::PreevaluateNodes(EvaluableNode *&top_node)
 			}
 			//update reference, but only if not top node
 			//leave existing node being replaced in case there is something else referring to it
-			(*parentNodes)[replacement] = parent;
+			if(replacement != nullptr && (node->GetType() == ENT_LOAD || node->GetType() == ENT_APPEND))
+				(*parentNodes)[replacement] = parent;
 
 			bool node_changed = false;
 
@@ -550,6 +551,26 @@ void Parser::PreevaluateNodes(EvaluableNode *&top_node)
 
 		EvaluableNode *result_node = evaluableNodeManager->AllocNode(ocn[0]);
 		result_node->CopyMetadataFrom(append_node);
+
+		//update parent nodes of the first node
+		if(result_node->IsAssociativeArray())
+		{
+			for(auto cn : result_node->GetMappedChildNodesView() | std::views::values)
+			{
+				if(cn != nullptr)
+					(*parentNodes)[cn] = result_node;
+			}
+		}
+		else if(result_node->IsOrderedArray())
+		{
+			for(auto cn : result_node->GetOrderedChildNodesReference())
+			{
+				if(cn != nullptr)
+					(*parentNodes)[cn] = result_node;
+			}
+		}
+
+		//update parent nodes of subsequent nodes
 		for(size_t i = 1; i < ocn.size(); i++)
 		{
 			if(EvaluableNode::IsNull(ocn[i]))
@@ -562,7 +583,10 @@ void Parser::PreevaluateNodes(EvaluableNode *&top_node)
 
 				auto append_mcn = ocn[i]->GetMappedChildNodesView();
 				for(auto cn : append_mcn | std::views::values)
-					(*parentNodes)[cn] = result_node;
+				{
+					if(cn != nullptr)
+						(*parentNodes)[cn] = result_node;
+				}
 
 				result_node->AppendMappedChildNodes(append_mcn);
 			}
@@ -571,13 +595,17 @@ void Parser::PreevaluateNodes(EvaluableNode *&top_node)
 				if(result_node->IsOrderedArray())
 					result_node->AppendOrderedChildNode(ocn[i]);
 
-				(*parentNodes)[ocn[i]] = result_node;
+				if(ocn[i] != nullptr)
+					(*parentNodes)[ocn[i]] = result_node;
 			}
 			else //ocn[i] is ordered
 			{
 				auto &append_ocn = ocn[i]->GetOrderedChildNodesReference();
 				for(auto cn : append_ocn)
-					(*parentNodes)[cn] = result_node;
+				{
+					if(cn != nullptr)
+						(*parentNodes)[cn] = result_node;
+				}
 
 				result_node->AppendOrderedChildNodes(ocn[i]->GetOrderedChildNodesReference());
 			}

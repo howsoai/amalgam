@@ -20,7 +20,9 @@ static inline void AppendNewlineWithIndentation(std::string &s, size_t indentati
 			s.push_back(indentationCharacter);
 	}
 	else
+	{
 		s.push_back(' ');
+	}
 }
 
 //returns a properly backslashified string
@@ -425,13 +427,15 @@ void Parser::PreevaluateNodes(EvaluableNode *&top_node)
 	auto replace_node = [this, &top_node, &any_nodes_changed](EvaluableNode *node, EvaluableNode *replacement)
 		{
 			//find the node's parent in order to set it to target
-			EvaluableNode *parent = nullptr;
-			parent = (*parentNodes)[node];
+			EvaluableNode *parent = (*parentNodes)[node];
 			if(parent == nullptr)
 			{
 				top_node = replacement;
 				return;
 			}
+			//update reference, but only if not top node
+			//leave existing node being replaced in case there is something else referring to it
+			(*parentNodes)[replacement] = parent;
 
 			bool node_changed = false;
 
@@ -467,7 +471,7 @@ void Parser::PreevaluateNodes(EvaluableNode *&top_node)
 				EmitWarning("Could not find code to preevaluate, check to see if it has been overwritten");
 		};
 
-	//any appends that need to be applied at the end
+	//evaluate loading files and route any other preevaluation node types to the appropriate queue
 	std::vector<EvaluableNode *> post_eval_appends;
 	for(auto &n : preevaluationNodes)
 	{
@@ -532,6 +536,7 @@ void Parser::PreevaluateNodes(EvaluableNode *&top_node)
 		}
 	}
 
+	//evaluate appends
 	for(size_t post_index = post_eval_appends.size(); post_index > 0; post_index--)
 	{
 		EvaluableNode *append_node = post_eval_appends[post_index - 1];

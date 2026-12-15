@@ -22,6 +22,7 @@ namespace EvaluableNodeParsing
 	{
 	public:
 
+		//buffers that are shared across nested parsers when amalgam files are loaded inline
 		struct Buffers
 		{
 			std::vector<EvaluableNode *> preevaluationReferences;
@@ -51,7 +52,7 @@ namespace EvaluableNodeParsing
 		void PreevaluateNodes(EvaluableNode *&top_node);
 
 		//returns the results for the top_node with a move (no copy)
-		std::tuple<EvaluableNodeReference, std::vector<std::string>, size_t, bool>
+		inline std::tuple<EvaluableNodeReference, std::vector<std::string>, size_t, bool>
 			ExtractResults(EvaluableNode *top_node)
 		{
 			return std::make_tuple(EvaluableNodeReference(top_node, true),

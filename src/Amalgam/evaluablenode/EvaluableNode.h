@@ -373,7 +373,7 @@ public:
 	__forceinline static EvaluableNodeType GetNodeType(EvaluableNode *n)
 	{
 	#ifdef AMALGAM_FAST_MEMORY_INTEGRITY
-		AmlgAssert(n == nullptr || type != ENT_DEALLOCATED);
+		AmlgAssert(n == nullptr || n->type != ENT_DEALLOCATED);
 	#endif
 		return (n != nullptr ? n->type : ENT_NULL);
 	}

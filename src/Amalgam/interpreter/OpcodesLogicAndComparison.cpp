@@ -29,7 +29,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_AND(EvaluableNode *en, Eva
 	auto &ocn = en->GetOrderedChildNodesReference();
 	size_t ocn_size = ocn.size();
 	if(ocn_size == 0) [[unlikely]]
-		return EvaluableNodeReference::Null();
+		return AllocReturn(false, immediate_result);
 
 #ifdef MULTITHREAD_SUPPORT
 	if(en->GetConcurrency())
@@ -114,9 +114,6 @@ static OpcodeInitializer _ENT_OR(ENT_OR, &Interpreter::InterpretNode_ENT_OR, [](
 EvaluableNodeReference Interpreter::InterpretNode_ENT_OR(EvaluableNode *en, EvaluableNodeRequestedValueTypes immediate_result)
 {
 	auto &ocn = en->GetOrderedChildNodesReference();
-	if(ocn.size() == 0) [[unlikely]]
-		return EvaluableNodeReference::Null();
-
 	EvaluableNodeReference cur = EvaluableNodeReference::Null();
 
 #ifdef MULTITHREAD_SUPPORT
@@ -182,9 +179,6 @@ static OpcodeInitializer _ENT_XOR(ENT_XOR, &Interpreter::InterpretNode_ENT_XOR, 
 EvaluableNodeReference Interpreter::InterpretNode_ENT_XOR(EvaluableNode *en, EvaluableNodeRequestedValueTypes immediate_result)
 {
 	auto &ocn = en->GetOrderedChildNodesReference();
-	if(ocn.size() == 0) [[unlikely]]
-		return EvaluableNodeReference::Null();
-
 	size_t num_true = 0;
 
 #ifdef MULTITHREAD_SUPPORT
@@ -737,8 +731,6 @@ static OpcodeInitializer _ENT_TYPE_EQUALS(ENT_TYPE_EQUALS, &Interpreter::Interpr
 EvaluableNodeReference Interpreter::InterpretNode_ENT_TYPE_EQUALS(EvaluableNode *en, EvaluableNodeRequestedValueTypes immediate_result)
 {
 	auto &ocn = en->GetOrderedChildNodesReference();
-	if(ocn.size() == 0) [[unlikely]]
-		return EvaluableNodeReference::Null();
 
 	bool processed_first_value = false;
 	EvaluableNodeReference to_match = EvaluableNodeReference::Null();

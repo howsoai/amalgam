@@ -26,9 +26,6 @@ static OpcodeInitializer _ENT_ADD(ENT_ADD, &Interpreter::InterpretNode_ENT_ADD, 
 EvaluableNodeReference Interpreter::InterpretNode_ENT_ADD(EvaluableNode *en, EvaluableNodeRequestedValueTypes immediate_result)
 {
 	auto &ocn = en->GetOrderedChildNodesReference();
-	if(ocn.size() == 0)
-		return AllocReturn(0.0, immediate_result);
-
 	double value = 0.0;
 
 #ifdef MULTITHREAD_SUPPORT
@@ -124,9 +121,6 @@ static OpcodeInitializer _ENT_MULTIPLY(ENT_MULTIPLY, &Interpreter::InterpretNode
 EvaluableNodeReference Interpreter::InterpretNode_ENT_MULTIPLY(EvaluableNode *en, EvaluableNodeRequestedValueTypes immediate_result)
 {
 	auto &ocn = en->GetOrderedChildNodesReference();
-	if(ocn.size() == 0)
-		return AllocReturn(1.0, immediate_result);
-
 	double value = 1.0;
 
 #ifdef MULTITHREAD_SUPPORT

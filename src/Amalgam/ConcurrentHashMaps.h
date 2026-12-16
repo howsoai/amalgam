@@ -608,7 +608,7 @@ public:
 	{
 		auto [full_hash, shard_index] = this->get_hash_and_shard_index(key);
 		std::unique_lock<std::mutex> lk(this->shards[shard_index].mtx);
-		auto it = this->shards[shard_index].map.find(key);
+		auto it = this->shards[shard_index].map.find_with_hash(key, full_hash);
 		if(it == this->shards[shard_index].map.end())
 			return this->end();
 		return iterator(this, shard_index, it, std::move(lk));
@@ -620,7 +620,7 @@ public:
 	{
 		auto [full_hash, shard_index] = this->get_hash_and_shard_index(key);
 		std::unique_lock<std::mutex> lk(this->shards[shard_index].mtx, std::defer_lock);
-		auto it = this->shards[shard_index].map.find(key);
+		auto it = this->shards[shard_index].map.find_with_hash(key, full_hash);
 		if(it == this->shards[shard_index].map.end())
 			return this->end();
 		return iterator(this, shard_index, it, std::move(lk));
@@ -630,7 +630,7 @@ public:
 	{
 		auto [full_hash, shard_index] = this->get_hash_and_shard_index(key);
 		std::unique_lock<std::mutex> lk(this->shards[shard_index].mtx);
-		auto it = this->shards[shard_index].map.find(key);
+		auto it = this->shards[shard_index].map.find_with_hash(key, full_hash);
 		if(it == this->shards[shard_index].map.end())
 			return this->end();
 		return const_iterator(this, shard_index, it, std::move(lk));
@@ -642,7 +642,7 @@ public:
 	{
 		auto [full_hash, shard_index] = this->get_hash_and_shard_index(key);
 		std::unique_lock<std::mutex> lk(this->shards[shard_index].mtx, std::defer_lock);
-		auto it = this->shards[shard_index].map.find(key);
+		auto it = this->shards[shard_index].map.find_with_hash(key, full_hash);
 		if(it == this->shards[shard_index].map.end())
 			return this->end();
 		return const_iterator(this, shard_index, it, std::move(lk));

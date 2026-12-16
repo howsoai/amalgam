@@ -234,16 +234,25 @@ EvaluableNode *EvaluableNodeManager::AllocUninitializedNode()
 	firstUnusedNodeIndex += labBlockAllocationSize;
 #endif
 
-	size_t last_index_to_allocate = first_index_to_allocate + labBlockAllocationSize;
+	size_t index_to_allocate_up_to = first_index_to_allocate + labBlockAllocationSize;
 
-	if(last_index_to_allocate < nodes.size())
+	if(index_to_allocate_up_to < nodes.size())
 	{
-		for(size_t i = first_index_to_allocate; i < last_index_to_allocate; i++)
+		if(nodes[index_to_allocate_up_to - 1] != nullptr)
 		{
-			if(nodes[i] == nullptr)
-				nodes[i] = new EvaluableNode(ENT_DEALLOCATED);
+			//fast path, can just reuse nodes without additional branch
+			for(size_t i = first_index_to_allocate; i < index_to_allocate_up_to; i++)
+				AddNodeToLocalAllocationBuffer(nodes[i]);
+		}
+		else //need to check each node if nullptr and allocate
+		{
+			for(size_t i = first_index_to_allocate; i < index_to_allocate_up_to; i++)
+			{
+				if(nodes[i] == nullptr)
+					nodes[i] = new EvaluableNode(ENT_DEALLOCATED);
 
-			AddNodeToLocalAllocationBuffer(nodes[i]);
+				AddNodeToLocalAllocationBuffer(nodes[i]);
+			}
 		}
 
 	#ifdef MULTITHREAD_SUPPORT
@@ -260,7 +269,7 @@ EvaluableNode *EvaluableNodeManager::AllocUninitializedNode()
 #endif
 
 	size_t num_nodes = nodes.size();
-	if(last_index_to_allocate >= num_nodes)
+	if(index_to_allocate_up_to >= num_nodes)
 	{
 		//ran out, so need another node; push a bunch on the heap so don't need to reallocate as often and slow down garbage collection
 		//add extra node at the end in case of rounding down
@@ -272,7 +281,7 @@ EvaluableNode *EvaluableNodeManager::AllocUninitializedNode()
 	}
 
 	//transfer nodes already allocated by this call into local allocation buffer
-	for(size_t i = first_index_to_allocate; i < last_index_to_allocate; i++)
+	for(size_t i = first_index_to_allocate; i < index_to_allocate_up_to; i++)
 	{
 		if(nodes[i] == nullptr)
 			nodes[i] = new EvaluableNode(ENT_DEALLOCATED);

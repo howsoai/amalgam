@@ -589,7 +589,7 @@ public:
 
 	inline const_iterator find_with_hash(const FindKey &key, const size_t key_hash) const
 	{
-		return const_cast<sherwood_v3_table *>(this)->find(key, key_hash);
+		return const_cast<sherwood_v3_table *>(this)->find_with_hash(key, key_hash);
 	}
 
     inline size_t count(const FindKey & key) const

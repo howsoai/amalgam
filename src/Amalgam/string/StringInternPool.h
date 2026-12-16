@@ -304,13 +304,27 @@ public:
 		//try to insert it as a new string
 		auto inserted = stringToID.emplace(str, nullptr);
 		if(inserted.second)
+		{
 			inserted.first->second = std::make_unique<StringInternStringData>(str);
+		}
 		else
+		{
 		#if defined(MULTITHREAD_SUPPORT)
-			inserted.first->second->refCount.fetch_add(1, std::memory_order_acquire);
+			auto &sd_owner = inserted.first->second;
+			if(sd_owner->refCount.fetch_add(1, std::memory_order_relaxed) == 0)
+			{
+				//the previous count was zero, so another thread destroyed the last reference, exclusively owns
+				// that string data, and will free it; undo the increment so the string data still reads as
+				// unreferenced if the allocation below fails, then give the entry fresh string data
+				sd_owner->refCount.store(0, std::memory_order_relaxed);
+				auto replacement = std::make_unique<StringInternStringData>(str);
+				(void)sd_owner.release();
+				sd_owner = std::move(replacement);
+			}
 		#else
 			inserted.first->second->refCount++;
 		#endif
+		}
 
 		StringID id(inserted.first->second.get());
 	#ifdef STRING_INTERN_POOL_VALIDATION
@@ -329,13 +343,27 @@ public:
 		//make a copy which will be forwarded
 		auto inserted = stringToID.emplace(std::string(str), nullptr);
 		if(inserted.second)
+		{
 			inserted.first->second = std::make_unique<StringInternStringData>(str);
+		}
 		else
+		{
 		#if defined(MULTITHREAD_SUPPORT)
-			inserted.first->second->refCount.fetch_add(1, std::memory_order_acquire);
+			auto &sd_owner = inserted.first->second;
+			if(sd_owner->refCount.fetch_add(1, std::memory_order_relaxed) == 0)
+			{
+				//the previous count was zero, so another thread destroyed the last reference, exclusively owns
+				// that string data, and will free it; undo the increment so the string data still reads as
+				// unreferenced if the allocation below fails, then give the entry fresh string data
+				sd_owner->refCount.store(0, std::memory_order_relaxed);
+				auto replacement = std::make_unique<StringInternStringData>(str);
+				(void)sd_owner.release();
+				sd_owner = std::move(replacement);
+			}
 		#else
 			inserted.first->second->refCount++;
 		#endif
+		}
 
 		StringID id(inserted.first->second.get());
 	#ifdef STRING_INTERN_POOL_VALIDATION
@@ -462,17 +490,20 @@ public:
 
 		auto sd_ptr = id.GetPointer();
 	#if defined(MULTITHREAD_SUPPORT)
-		size_t prev_count = sd_ptr->refCount.fetch_sub(1, std::memory_order_relaxed);
-		if(prev_count > 1)
+		if(sd_ptr->refCount.fetch_sub(1, std::memory_order_acq_rel) > 1)
 			return;
 
 		auto iterator_with_lock = stringToID.find(sd_ptr->stringData);
-
-		//if incremented in another thread, not the last reference
-		if(sd_ptr->refCount.load(std::memory_order_relaxed) > 0)
+		if(!(iterator_with_lock == stringToID.end()) && iterator_with_lock->second.get() == sd_ptr)
+		{
+			//the map still owns sd_ptr, so erasing the entry frees it
+			stringToID.erase(iterator_with_lock);
 			return;
+		}
 
-		stringToID.erase(iterator_with_lock);
+		//a concurrent create by string found the count at zero and replaced the entry, handing ownership of
+		// sd_ptr to this thread; the replacement entry may itself have been erased since
+		delete sd_ptr;
 	#else
 		//remove any that aren't the last reference
 		size_t ref_count = sd_ptr->refCount--;

@@ -60,6 +60,9 @@ public:
 	//returns true if in debugging
 	static bool GetDebuggingState();
 
+	//sets up the interrupt handler for debugging
+	static void InitializeDebuggingInterruptHandler();
+
 	//changes opcode profiling state to opcode_profiling_enabled
 	//cannot be enabled at the same time as other profiling or debugging
 	static void SetOpcodeProfilingState(bool opcode_profiling_enabled);

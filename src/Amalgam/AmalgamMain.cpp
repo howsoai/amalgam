@@ -389,7 +389,10 @@ PLATFORM_MAIN_CONSOLE
 
 	//debugging information
 	if(debug_state)
+	{
 		Interpreter::SetDebuggingState(true);
+		Interpreter::InitializeDebuggingInterruptHandler();
+	}
 
 	if(debug_sources)
 		asset_manager.debugSources = true;

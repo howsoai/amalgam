@@ -231,7 +231,17 @@ EvaluableNodeReference Interpreter::InterpretNode_DEBUG(EvaluableNode *en, Evalu
 		}
 
 		std::string input;
-		std::getline(std::cin, input);
+		if(!std::getline(std::cin, input))
+		{
+			if(std::cin.eof())
+				exit(0);
+
+			//a failure occurred, like an interrupt
+			//clear the error flags so we can try reading again
+			std::cin.clear();
+			continue;
+		}
+
 		std::string command = StringManipulation::RemoveFirstToken(input);
 
 		if(command == "help")
@@ -690,6 +700,14 @@ void Interpreter::SetDebuggingState(bool debugging_enabled)
 bool Interpreter::GetDebuggingState()
 {
 	return (_active_opcodes[0] == &Interpreter::InterpretNode_DEBUG);
+}
+
+//sets up the interrupt handler for debugging
+void Interpreter::InitializeDebuggingInterruptHandler()
+{
+	PlatformSpecific_RegisterInterruptCallback([]() {
+		_interpreter_debug_data.EnableInteractiveMode();
+	});
 }
 
 void Interpreter::SetOpcodeProfilingState(bool opcode_profiling_enabled)

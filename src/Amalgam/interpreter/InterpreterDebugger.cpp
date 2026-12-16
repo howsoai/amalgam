@@ -7,24 +7,6 @@
 //system headers:
 #include <tuple>
 
-//makes an array of all the same value
-template<typename T, size_t N>
-constexpr std::array<T, N> make_array_of_duplicate_values(T value)
-{
-	std::array<T, N> a{};
-	for(auto &x : a)
-		x = value;
-	return a;
-}
-
-//initially all set to point to debug
-std::array<Interpreter::OpcodeFunction, ENT_NOT_A_BUILT_IN_TYPE + 1> Interpreter::_debug_opcodes
-= make_array_of_duplicate_values<Interpreter::OpcodeFunction, ENT_NOT_A_BUILT_IN_TYPE + 1>(&Interpreter::InterpretNode_DEBUG);
-
-//initially all set to point to profile
-std::array<Interpreter::OpcodeFunction, ENT_NOT_A_BUILT_IN_TYPE + 1> Interpreter::_profile_opcodes
-= make_array_of_duplicate_values<Interpreter::OpcodeFunction, ENT_NOT_A_BUILT_IN_TYPE + 1>(&Interpreter::InterpretNode_PROFILE);
-
 bool Interpreter::_opcode_profiling_enabled = false;
 bool Interpreter::_label_profiling_enabled = false;
 
@@ -175,9 +157,9 @@ EvaluableNodeReference Interpreter::InterpretNode_DEBUG(EvaluableNode *en, Evalu
 
 	if(!enter_interactive_mode)
 	{
-		//get corresponding opcode stored in _debug_opcodes,
+		//get corresponding opcode stored in _opcodes,
 		//but don't ever request immediate when debugging
-		auto oc = _debug_opcodes[cur_node_type];
+		auto oc = _opcodes[cur_node_type];
 		EvaluableNodeReference retval = (this->*oc)(en, false);
 
 		//check for debug after execution
@@ -196,9 +178,9 @@ EvaluableNodeReference Interpreter::InterpretNode_DEBUG(EvaluableNode *en, Evalu
 		//don't leave the lock locked while recursing into opcodes
 		lock.unlock();
 
-		//get corresponding opcode stored in _debug_opcodes
+		//get corresponding opcode stored in _opcodes
 		//don't request immediate when debugging
-		auto oc = _debug_opcodes[cur_node_type];
+		auto oc = _opcodes[cur_node_type];
 		EvaluableNodeReference retval = (this->*oc)(en, false);
 
 		//check for debug after execution
@@ -349,7 +331,7 @@ EvaluableNodeReference Interpreter::InterpretNode_DEBUG(EvaluableNode *en, Evalu
 			SetDebuggingState(false);
 
 			//get regular opcode, not the debug one
-			auto oc = _opcodes[cur_node_type];
+			auto oc = _active_opcodes[cur_node_type];
 
 		#ifdef MULTITHREAD_SUPPORT
 			//unlock before executing
@@ -672,9 +654,9 @@ EvaluableNodeReference Interpreter::InterpretNode_DEBUG(EvaluableNode *en, Evalu
 	lock.unlock();
 #endif
 
-	//get corresponding opcode stored in _debug_opcodes
+	//get corresponding opcode stored in _opcodes
 	//don't request immediate when debugging
-	auto oc = _debug_opcodes[en->GetType()];
+	auto oc = _opcodes[en->GetType()];
 	EvaluableNodeReference retval = (this->*oc)(en, false);
 
 	//check for debug after execution
@@ -688,51 +670,52 @@ void Interpreter::SetDebuggingState(bool debugging_enabled)
 	if(debugging_enabled)
 	{
 		//skip if already debugging
-		if(_opcodes[0] == &Interpreter::InterpretNode_DEBUG)
+		if(_active_opcodes[0] == &Interpreter::InterpretNode_DEBUG)
 			return;
+
+		for(size_t i = 0; i < _active_opcodes.size(); i++)
+			_active_opcodes[i] = &Interpreter::InterpretNode_DEBUG;
 	}
 	else //!debugging_enabled
 	{
 		//skip if already not debugging
-		if(_debug_opcodes[0] == &Interpreter::InterpretNode_DEBUG)
+		if(_active_opcodes[0] != &Interpreter::InterpretNode_DEBUG)
 			return;
-	}
 
-	//swap debug opcodes for real ones
-	for(size_t i = 0; i < _opcodes.size(); i++)
-		std::swap(_opcodes[i], _debug_opcodes[i]);
+		for(size_t i = 0; i < _active_opcodes.size(); i++)
+			_active_opcodes[i] = _opcodes[i];
+	}
 }
 
 bool Interpreter::GetDebuggingState()
 {
-	return (_opcodes[0] == &Interpreter::InterpretNode_DEBUG);
+	return (_active_opcodes[0] == &Interpreter::InterpretNode_DEBUG);
 }
 
 void Interpreter::SetOpcodeProfilingState(bool opcode_profiling_enabled)
 {
 	if(opcode_profiling_enabled)
 	{
-		//skip if already debugging or profiling
-		if(_opcodes[0] == &Interpreter::InterpretNode_DEBUG
-				|| _opcodes[0] == &Interpreter::InterpretNode_PROFILE)
+		//skip if already profiling
+		if(_active_opcodes[0] == &Interpreter::InterpretNode_PROFILE)
 			return;
 
-		_opcode_profiling_enabled = true;
+		for(size_t i = 0; i < _active_opcodes.size(); i++)
+			_active_opcodes[i] = &Interpreter::InterpretNode_PROFILE;
 	}
 	else //!opcode_profiling_enabled
 	{
 		//skip if already not debugging
-		if(_profile_opcodes[0] == &Interpreter::InterpretNode_PROFILE)
+		if(_active_opcodes[0] != &Interpreter::InterpretNode_PROFILE)
 			return;
 
-		_opcode_profiling_enabled = false;
+		for(size_t i = 0; i < _active_opcodes.size(); i++)
+			_active_opcodes[i] = _opcodes[i];
 	}
 
-	PerformanceProfiler::SetProfilingState(_opcode_profiling_enabled);
+	_opcode_profiling_enabled = opcode_profiling_enabled;
 
-	//swap debug opcodes for real ones
-	for(size_t i = 0; i < _opcodes.size(); i++)
-		std::swap(_opcodes[i], _profile_opcodes[i]);
+	PerformanceProfiler::SetProfilingState(_opcode_profiling_enabled);
 }
 
 void Interpreter::SetLabelProfilingState(bool label_profiling_enabled)
@@ -932,12 +915,10 @@ EvaluableNodeReference Interpreter::InterpretNode_PROFILE(EvaluableNode *en, Eva
 	opcode_str += GetStringFromEvaluableNodeType(en->GetType(), true);
 	PerformanceProfiler::StartOperation(opcode_str, evaluableNodeManager->GetNumberOfUsedNodes());
 
-	EvaluableNodeType cur_node_type = ENT_NULL;
-	if(en != nullptr)
-		cur_node_type = en->GetType();
+	EvaluableNodeType cur_node_type = EvaluableNode::GetNodeType(en);
 
 	//get corresponding opcode stored in _profile_opcodes
-	auto oc = _profile_opcodes[cur_node_type];
+	auto oc = _opcodes[cur_node_type];
 	EvaluableNodeReference retval = (this->*oc)(en, immediate_result);
 
 	PerformanceProfiler::EndOperation(evaluableNodeManager->GetNumberOfUsedNodes());

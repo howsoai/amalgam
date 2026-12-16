@@ -928,7 +928,7 @@ protected:
 	void EmitOrLogUndefinedVariableWarningIfNeeded(StringInternPool::StringID not_found_variable_sid, EvaluableNode *en);
 
 public:
-	//opcode methods -- they are public so the _opcodes table can be initialized
+	//opcode methods -- they are public so the _active_opcodes table can be initialized
 	//returns an EvaluableNode tree from evaluating the tree passed in (or nullptr) and associated properties in an EvaluableNodeReference
 	//prior to calling, en must be referenced (via KeepNodeReference, or part of an entity) so it will not be garbage collected
 	//further, for performance, en must be guaranteed to be a valid pointer, and not nullptr
@@ -1246,19 +1246,11 @@ public:
 	//global opcode function pointers
 	//stored as an UninitializedArray to prevent initialization order from clobbering
 	//the data being assigned
+	static UninitializedArray<OpcodeFunction, ENT_NOT_A_BUILT_IN_TYPE + 1> _active_opcodes;
+
+	//a ground truth and backup for _active_opcodes so they can be restored
 	static UninitializedArray<OpcodeFunction, ENT_NOT_A_BUILT_IN_TYPE + 1> _opcodes;
 
-protected:
-
-	//opcodes that all point to debugging
-	// can be swapped with _opcodes
-	static std::array<OpcodeFunction, ENT_NOT_A_BUILT_IN_TYPE + 1> _debug_opcodes;
-
-	//opcodes that all point to profiling
-	// can be swapped with _opcodes
-	static std::array<OpcodeFunction, ENT_NOT_A_BUILT_IN_TYPE + 1> _profile_opcodes;
-
-public:
 	//set to true if opcode profiling is enabled
 	static bool _opcode_profiling_enabled;
 
@@ -1273,5 +1265,6 @@ public:
 template<typename OpcodeFunction>
 void SetInterpreterOpcodeFunction(EvaluableNodeType type, OpcodeFunction func)
 {
+	Interpreter::_active_opcodes[static_cast<size_t>(type)] = func;
 	Interpreter::_opcodes[static_cast<size_t>(type)] = func;
 }

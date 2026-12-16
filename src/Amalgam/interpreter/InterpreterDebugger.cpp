@@ -742,6 +742,28 @@ void Interpreter::SetLabelProfilingState(bool label_profiling_enabled)
 	PerformanceProfiler::SetProfilingState(_label_profiling_enabled);
 }
 
+void Interpreter::SetExecutionEnabledState(bool execution_enabled)
+{
+	if(execution_enabled)
+	{
+		//skip if already executing
+		if(_active_opcodes[0] != &Interpreter::InterpretNode_ENT_NULL)
+			return;
+
+		for(size_t i = 0; i < _active_opcodes.size(); i++)
+			_active_opcodes[i] = _opcodes[i];
+	}
+	else //!execution_enabled
+	{
+		//skip if already not executing
+		if(_active_opcodes[0] == &Interpreter::InterpretNode_ENT_NULL)
+			return;
+
+		for(size_t i = 0; i < _active_opcodes.size(); i++)
+			_active_opcodes[i] = &Interpreter::InterpretNode_ENT_NULL;
+	}
+}
+
 void Interpreter::DebugCheckBreakpointsAndUpdateState(EvaluableNode *en,
 	bool before_opcode, EvaluableNodeReference previous_opcode_return_value)
 {

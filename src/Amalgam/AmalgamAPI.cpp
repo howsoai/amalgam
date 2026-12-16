@@ -4,6 +4,7 @@
 #include "Concurrency.h"
 #include "EntityExternalInterface.h"
 #include "EntityQueries.h"
+#include "interpreter/Interpreter.h"
 #include "PlatformSpecific.h"
 
 //system headers:
@@ -350,6 +351,16 @@ extern "C"
 	#else
 		return 1;
 	#endif
+	}
+
+	void DisableExecution()
+	{
+		Interpreter::SetExecutionEnabledState(false);
+	}
+
+	void EnableExecution()
+	{
+		Interpreter::SetExecutionEnabledState(true);
 	}
 
 	char *GetGarbageCollectionParams()

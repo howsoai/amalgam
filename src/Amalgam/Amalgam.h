@@ -121,6 +121,16 @@ extern "C"
 	//this does not include OpenMP threads in the count
 	AMALGAM_EXPORT size_t GetNumActiveThreads();
 
+	//winds down anything currently executing, such that any threads currently executing
+	// will stop what they are doing and return null
+	//execution will be prevented until EnableExecution() is called
+	AMALGAM_EXPORT void DisableExecution();
+
+	//allows execution to resume after DisableExecution() has been called
+	//note that if EnableExecution() is called before any concurrent executions have returned,
+	//the behavior may be undefined, as existing threads may resume execution in an unusual state
+	AMALGAM_EXPORT void EnableExecution();
+
 	//returns a json object with the settable garbage collection parameters
 	AMALGAM_EXPORT char *GetGarbageCollectionParams();
 

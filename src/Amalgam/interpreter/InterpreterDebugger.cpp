@@ -831,7 +831,7 @@ void Interpreter::DebugCheckBreakpointsAndUpdateState(EvaluableNode *en,
 			&& _interpreter_debug_data.breakLineFile.size() > 0)
 		{
 			//if it has a source, check against all of the source break points
-			auto comment_str = en->GetCommentsString();
+			auto comment_str = EvaluableNode::GetCommentsString(en);
 			if(comment_str.rfind(EvaluableNodeParsing::sourceCommentPrefix, 0) != std::string::npos)
 			{
 				for(auto &breakpoint_str : _interpreter_debug_data.breakLineFile)

@@ -54,9 +54,11 @@ Options:
 
     --p-opcodes      Displays engine profiling information for opcodes upon completion (one profiling
                      type allowed at a time); when used with --debug-sources, reports line numbers.
+                     Note that debugging and profiling cannot both be enabled simultaneously.
 
     --p-labels       Displays engine profiling information for labels upon completion (one profiling
-                     type allowed at a time).
+                     type allowed at a time).  Note that debugging and profiling cannot both be
+                     enabled simultaneously.
 
     --p-count [number]
                      When used with --p-opcodes or --p-labels, specifies the count of the top profile
@@ -106,7 +108,8 @@ Options:
                      Specifies the maximum length of an entity id.  If the limit is exceeded, the entity will
                      not be created.
 
-    --debug          When specified, begins in debugging mode.
+    --debug          When specified, begins in debugging mode.  Note that debugging and profiling cannot
+                     both be enabled simultaneously.
 
     --debug-minimal  When specified, begins in debugging mode with minimal output while stepping.
 

@@ -138,6 +138,10 @@ extern "C"
 		bool persistent, char *json_file_params, char *write_log_filename, char *print_log_filename,
 		const char **entity_path, size_t entity_path_len)
 	{
+	#if defined(MULTITHREAD_SUPPORT)
+		ExecutionGuard guard;
+	#endif
+
 		std::string h(handle);
 		std::string p(path);
 		std::string ft(file_type);
@@ -153,6 +157,10 @@ extern "C"
 		bool persistent, char *json_file_params, char *write_log_filename, char *print_log_filename,
 		const char **entity_path, size_t entity_path_len)
 	{
+	#if defined(MULTITHREAD_SUPPORT)
+		ExecutionGuard guard;
+	#endif
+
 		std::string h(handle);
 		std::string d(static_cast<const char *>(data), len);
 		std::string ft(file_type);

@@ -15,11 +15,14 @@ struct InterpreterDebugData
 {
 	//sets interactiveMode and handles any threading issues
 	//any modifications to breakpoints triggered should occur before calling this method
-	void EnableInteractiveMode()
+	//if always_break is true, then it will stop execution regardless of thread if applicable 
+	inline void EnableInteractiveMode(bool break_regardless_of_thread = false)
 	{
 		interactiveMode = true;
 	#ifdef MULTITHREAD_SUPPORT
-		interactiveModeThread = std::this_thread::get_id();
+		//use empty thread id if no thread specified
+		interactiveModeThread = (break_regardless_of_thread
+			? std::thread::id() : std::this_thread::get_id());
 	#endif
 	}
 

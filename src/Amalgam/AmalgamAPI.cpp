@@ -415,10 +415,11 @@ extern "C"
 		//ensure this method is only called one at a time
 		static Concurrency::SingleMutex mutex;
 		Concurrency::SingleLock lock(mutex);
-	#endif
+	
 		Interpreter::SetExecutionEnabledState(false);
 		ExecutionGuard::WaitUntilNoExecution();
 		Interpreter::SetExecutionEnabledState(true);
+	#endif
 	}
 
 	char *GetGarbageCollectionParams()

@@ -13,6 +13,43 @@
 
 EntityExternalInterface entint;
 
+#if defined(MULTITHREAD_SUPPORT)
+//counter for the number of concurrent execution calls
+class ExecutionGuard
+{
+public:
+	ExecutionGuard()
+	{
+		activeCalls.fetch_add(1, std::memory_order_relaxed);
+	}
+
+	~ExecutionGuard()
+	{
+		if(activeCalls.fetch_sub(1, std::memory_order_release) == 1)
+			activeCalls.notify_all();
+	}
+
+	// Prevent copying to avoid corrupting the counter
+	ExecutionGuard(const ExecutionGuard &) = delete;
+	ExecutionGuard &operator=(const ExecutionGuard &) = delete;
+
+	// Static method to allow the waiter to check the counter
+	static void WaitUntilNoExecution()
+	{
+		auto current = activeCalls.load(std::memory_order_acquire);
+		while(current != 0)
+		{
+			activeCalls.wait(current, std::memory_order_acquire);
+			current = activeCalls.load(std::memory_order_acquire);
+		}
+	}
+
+	static inline std::atomic<int> activeCalls{ 0 };
+};
+
+
+#endif
+
 //binary's concurrency build type
 std::string ConcurrencyType()
 {
@@ -241,6 +278,10 @@ extern "C"
 
 	wchar_t *ExecuteEntityJsonPtrWide(char *handle, char *label, char *json)
 	{
+	#if defined(MULTITHREAD_SUPPORT)
+		ExecutionGuard guard;
+	#endif
+
 		std::string h(handle);
 		std::string l(label);
 		std::string_view j(json);
@@ -250,6 +291,10 @@ extern "C"
 
 	char *ExecuteEntityJsonPtr(char *handle, char *label, char *json)
 	{
+	#if defined(MULTITHREAD_SUPPORT)
+		ExecutionGuard guard;
+	#endif
+
 		std::string h(handle);
 		std::string l(label);
 		std::string_view j(json);
@@ -259,6 +304,10 @@ extern "C"
 
 	ResultWithLog ExecuteEntityJsonPtrLogged(char *handle, char *label, char *json)
 	{
+	#if defined(MULTITHREAD_SUPPORT)
+		ExecutionGuard guard;
+	#endif
+
 		std::string h(handle);
 		std::string l(label);
 		std::string_view j(json);
@@ -271,14 +320,21 @@ extern "C"
 
 	void ExecuteEntity(char *handle, char *label)
 	{
+	#if defined(MULTITHREAD_SUPPORT)
+		ExecutionGuard guard;
+	#endif
+
 		std::string h(handle);
 		std::string l(label);
 
-		entint.ExecuteEntity(h, l);
-	}
+		entint.ExecuteEntity(h, l);	}
 
 	char *EvalOnEntity(char *handle, char *amlg)
 	{
+	#if defined(MULTITHREAD_SUPPORT)
+		ExecutionGuard guard;
+	#endif
+
 		std::string h(handle);
 		std::string a(amlg);
 		std::string ret = entint.EvalOnEntity(h, a);
@@ -353,13 +409,15 @@ extern "C"
 	#endif
 	}
 
-	void DisableExecution()
+	void StopExecution()
 	{
+	#if defined(MULTITHREAD_SUPPORT)
+		//ensure this method is only called one at a time
+		static Concurrency::SingleMutex mutex;
+		Concurrency::SingleLock lock(mutex);
+	#endif
 		Interpreter::SetExecutionEnabledState(false);
-	}
-
-	void EnableExecution()
-	{
+		ExecutionGuard::WaitUntilNoExecution();
 		Interpreter::SetExecutionEnabledState(true);
 	}
 

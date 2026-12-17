@@ -121,6 +121,12 @@ extern "C"
 	//this does not include OpenMP threads in the count
 	AMALGAM_EXPORT size_t GetNumActiveThreads();
 
+	//winds down anything currently executing, such that any threads currently executing
+	// will stop what they are doing and return null
+	//the method will return once the system is idle
+	//it only has any effect while using a multithreaded build
+	AMALGAM_EXPORT void StopExecution();
+
 	//returns a json object with the settable garbage collection parameters
 	AMALGAM_EXPORT char *GetGarbageCollectionParams();
 

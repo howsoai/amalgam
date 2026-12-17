@@ -170,6 +170,12 @@ void Platform_Sleep(std::chrono::microseconds sleep_time_usec);
 //returns true if a debugger is present
 bool Platform_IsDebuggerPresent();
 
+//registers a callback method for SIGINT or equivalent
+//note that to be valid across platforms, callback must NOT call any kernel function,
+//including locks and memory allocations
+using PlatformSpecific_InterruptCallback = void (*)();
+void PlatformSpecific_RegisterInterruptCallback(PlatformSpecific_InterruptCallback callback);
+
 //returns a string representing the name of the operating system
 std::string Platform_GetOperatingSystemName();
 

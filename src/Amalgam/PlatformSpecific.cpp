@@ -263,6 +263,44 @@ bool Platform_IsDebuggerPresent()
 	return false;
 }
 
+static PlatformSpecific_InterruptCallback _interrupt_callback = nullptr;
+
+#ifdef _WIN32
+//Windows-specific wrapper for the Console Control Handler
+static BOOL WINAPI WindowsCtrlHandler(DWORD ctrlType)
+{
+	if((ctrlType == CTRL_C_EVENT || ctrlType == CTRL_BREAK_EVENT)
+		&& _interrupt_callback != nullptr)
+	{
+		_interrupt_callback();
+		return TRUE;
+	}
+	return FALSE;
+}
+#else
+//POSIX-specific wrapper for the signal handler
+static void PosixSignalHandler(int)
+{
+	if(_interrupt_callback != nullptr)
+		_interrupt_callback();
+}
+#endif
+
+void PlatformSpecific_RegisterInterruptCallback(PlatformSpecific_InterruptCallback callback)
+{
+	_interrupt_callback = callback;
+
+#ifdef _WIN32
+	SetConsoleCtrlHandler(WindowsCtrlHandler, TRUE);
+#else
+	struct sigaction sa;
+	sa.sa_handler = PosixSignalHandler;
+	sigemptyset(&sa.sa_mask);
+	sa.sa_flags = 0;
+	sigaction(SIGINT, &sa, nullptr);
+#endif
+}
+
 std::string Platform_GetOperatingSystemName()
 {
 #ifdef OS_WINDOWS

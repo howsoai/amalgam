@@ -10,6 +10,7 @@
 //system headers:
 #include <utility>
 
+UninitializedArray<Interpreter::OpcodeFunction, ENT_NOT_A_BUILT_IN_TYPE + 1> Interpreter::_active_opcodes;
 UninitializedArray<Interpreter::OpcodeFunction, ENT_NOT_A_BUILT_IN_TYPE + 1> Interpreter::_opcodes;
 EvaluableNodeReference Interpreter::_null_reference = EvaluableNodeReference::Null();
 
@@ -367,7 +368,7 @@ EvaluableNodeReference Interpreter::InterpretNode(EvaluableNode *en, EvaluableNo
 	if(AreExecutionResourcesExhausted(true)) [[unlikely]]
 		ent = ENT_NULL;
 
-	auto oc = _opcodes[ent];
+	auto oc = _active_opcodes[ent];
 	EvaluableNodeReference retval = (this->*oc)(en, immediate_result);
 
 #ifdef AMALGAM_MEMORY_INTEGRITY

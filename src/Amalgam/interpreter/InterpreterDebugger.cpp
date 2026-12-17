@@ -15,7 +15,7 @@ struct InterpreterDebugData
 {
 	//sets interactiveMode and handles any threading issues
 	//any modifications to breakpoints triggered should occur before calling this method
-	//if always_break is true, then it will stop execution regardless of thread if applicable 
+	//if break_regardless_of_thread is true, then it will stop execution regardless of thread if applicable 
 	inline void EnableInteractiveMode(bool break_regardless_of_thread = false)
 	{
 		interactiveMode = true;

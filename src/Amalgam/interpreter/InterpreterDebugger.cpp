@@ -709,7 +709,7 @@ bool Interpreter::GetDebuggingState()
 void Interpreter::InitializeDebuggingInterruptHandler()
 {
 	PlatformSpecific_RegisterInterruptCallback([]() {
-		_interpreter_debug_data.EnableInteractiveMode();
+		_interpreter_debug_data.EnableInteractiveMode(true);
 	});
 }
 

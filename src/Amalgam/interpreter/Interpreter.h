@@ -1198,9 +1198,6 @@ public:
 	//Current entity that is being interpreted upon. If null, then it is assumed to be running in sandboxed mode
 	Entity *curEntity;
 
-	//random stream to get random numbers from
-	RandomStream randomStream;
-
 protected:
 
 	//the scope stack is comprised of the variable contexts
@@ -1213,24 +1210,17 @@ protected:
 	std::vector<EntityWriteListener *> *writeListeners;
 	PrintListener *printListener;
 
-	//the interpreter that called this one -- used for debugging
-	Interpreter *callingInterpreter;
-
 #ifdef MULTITHREAD_SUPPORT
 public:
 	//mutex to lock the memory from the EvaluableNodeManager it is using
 	Concurrency::ReadLock memoryModificationLock;
 
 	//a lock reusable across interpreters for a given thread
-#if defined(MULTITHREAD_SUPPORT)
 	thread_local
-#endif
 		static Concurrency::ReadLock reusableReadLock;
 
 	//the concurrency manager corresponding to reusableReadLock
-#if defined(MULTITHREAD_SUPPORT)
 	thread_local
-#endif
 		static InterpreterConcurrencyManagerBase *reusableReadLockConcurrencyManager;
 
 protected:
@@ -1245,6 +1235,12 @@ protected:
 #endif
 
 public:
+	//random stream to get random numbers from
+	RandomStream randomStream;
+
+	//the interpreter that called this one -- used for debugging
+	Interpreter *callingInterpreter;
+
 	//opcode function pointer
 	// each opcode function takes in an EvaluableNode and type to indicate what kind of immediate values it can accept
 	typedef EvaluableNodeReference(Interpreter::*OpcodeFunction) (EvaluableNode *, EvaluableNodeRequestedValueTypes);

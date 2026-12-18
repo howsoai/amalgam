@@ -3102,10 +3102,23 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_CURRENT_INDEX(EvaluableNod
 	{
 		if(immediate_result.AnyPrimitiveImmediateType())
 		{
+			if(immediate_result.Allows(EvaluableNodeRequestedValueTypes::Type::STRING_ID)
+					|| immediate_result.Allows(EvaluableNodeRequestedValueTypes::Type::EXISTING_STRING_ID))
+				return EvaluableNodeReference(enivwt.nodeValue.stringID);
+
+			if(immediate_result.Allows(EvaluableNodeRequestedValueTypes::Type::NUMBER))
+			{
+				double value = EvaluableNodeParsing::ParseNumberFromKeyStringId(enivwt.nodeValue.stringID);
+				//only return the number if it actually parses to a number
+				if(!FastIsNaN(value))
+					return EvaluableNodeReference(value);
+			}
+
 			//parse into key, which may be the same StringID if not escaped and desired to be in an immediate format
 			auto cur_index_sid = EvaluableNodeParsing::ParseFromKeyStringIdToStringIdWithReference(enivwt.nodeValue.stringID);
 			return EvaluableNodeReference(cur_index_sid, true);
 		}
+
 		return EvaluableNodeParsing::ParseFromKeyStringId(enivwt.nodeValue.stringID, evaluableNodeManager);
 	}
 	else

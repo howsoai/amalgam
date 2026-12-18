@@ -1386,8 +1386,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MODIFY(EvaluableNode *en, 
 
 	if(result == nullptr)
 		result.SetReference(evaluableNodeManager->AllocNode(ENT_NULL), true);
-
-	if(!result.unique)
+	else if(!result.unique)
 		result = evaluableNodeManager->DeepAllocCopy(result);
 
 	auto node_stack = CreateOpcodeStackStateSaver(result);

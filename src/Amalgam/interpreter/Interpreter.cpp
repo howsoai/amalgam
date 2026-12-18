@@ -19,24 +19,6 @@ thread_local Concurrency::ReadLock Interpreter::reusableReadLock;
 thread_local InterpreterConcurrencyManagerBase *Interpreter::reusableReadLockConcurrencyManager;
 #endif
 
-Interpreter::Interpreter(EvaluableNodeManager *enm, RandomStream rand_stream,
-	std::vector<EntityWriteListener *> *write_listeners, PrintListener *print_listener,
-	InterpreterConstraints *interpreter_constraints, Entity *t, Interpreter *calling_interpreter)
-{
-	interpreterConstraints = interpreter_constraints;
-
-	randomStream = rand_stream;
-	curEntity = t;
-	callingInterpreter = calling_interpreter;
-	writeListeners = write_listeners;
-	printListener = print_listener;
-
-	evaluableNodeManager = enm;
-#ifdef MULTITHREAD_SUPPORT
-	bottomOfScopeStack = true;
-#endif
-}
-
 EvaluableNodeReference Interpreter::ExecuteNode(EvaluableNode *en,
 	std::vector<EvaluableNode *> *scope_stack,
 	std::vector<EvaluableNode *> *opcode_stack, std::vector<ConstructionStackEntry> *construction_stack,

@@ -392,17 +392,6 @@ public:
 		: nodeValue(code), nodeType(ENIVT_CODE)
 	{}
 
-	constexpr EvaluableNodeImmediateValueWithType(const EvaluableNodeImmediateValueWithType &enimvwt) noexcept
-		: nodeValue(enimvwt.nodeValue), nodeType(enimvwt.nodeType)
-	{}
-
-	__forceinline EvaluableNodeImmediateValueWithType &operator =(const EvaluableNodeImmediateValueWithType &enimvwt) noexcept
-	{
-		nodeValue = enimvwt.nodeValue;
-		nodeType = enimvwt.nodeType;
-		return *this;
-	}
-
 	//copies the value from en and returns the EvaluableNodeConcreteValueType
 	//if enm is not nullptr, then it will make a copy of any code or string ids
 	void CopyValueFromEvaluableNode(EvaluableNode *en, EvaluableNodeManager *enm = nullptr);
@@ -508,6 +497,9 @@ public:
 	__forceinline EvaluableNodeReference(EvaluableNodeImmediateValueWithType enivwt, bool _unique) noexcept
 		: value(enivwt), unique(_unique), uniqueUnreferencedTopNode(_unique)
 	{}
+
+	__forceinline EvaluableNodeReference &operator=(const EvaluableNodeReference &enr) noexcept = default;
+	__forceinline EvaluableNodeReference &operator=(EvaluableNodeReference &&enr) noexcept = default;
 
 	//constructs an EvaluableNodeReference with an immediate type and true if possible to coerce node
 	//into one of the immediate request types, or returns a non-unique EvaluableNodeReference and false if not
@@ -838,27 +830,6 @@ public:
 	__forceinline EvaluableNode *operator->()
 	{
 		return value.nodeValue.code;
-	}
-
-	//forbid implicit assignment from a raw pointer, since things can go wrong
-	EvaluableNodeReference &operator=(EvaluableNode *) = delete;
-
-	__forceinline EvaluableNodeReference &operator =(const EvaluableNodeReference &enr)
-	{
-		//perform a memcpy because it's a union, to be safe; the compiler should optimize this out
-		value = enr.value;
-		unique = enr.unique;
-		uniqueUnreferencedTopNode = enr.uniqueUnreferencedTopNode;
-		return *this;
-	}
-
-	EvaluableNodeReference &operator=(EvaluableNodeReference &&enr)
-	{
-		//perform a memcpy because it's a union, to be safe; the compiler should optimize this out
-		value = enr.value;
-		unique = enr.unique;
-		uniqueUnreferencedTopNode = enr.uniqueUnreferencedTopNode;
-		return *this;
 	}
 
 	//align so the entire data structure takes up 16 bytes

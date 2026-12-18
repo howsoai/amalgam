@@ -92,15 +92,14 @@ public:
 			lock = LockType();
 	}
 
+	//mark as noexcept for performance containers
+	EntityReferenceWithLock(EntityReferenceWithLock &&) noexcept = default;
+	EntityReferenceWithLock &operator=(EntityReferenceWithLock &&) noexcept = default;
+
 	//some lock implementations require unlock before assignment and do not explicitly unlock,
 	// so don't allow overwrites
 	EntityReferenceWithLock(const EntityReferenceWithLock &) = delete;
 	EntityReferenceWithLock &operator=(const EntityReferenceWithLock &) = delete;
-
-	//explicitly allow moves
-	EntityReferenceWithLock(EntityReferenceWithLock &&) = default;
-	EntityReferenceWithLock &operator=(EntityReferenceWithLock &&) = default;
-
 
 	//clears the lock in a manner that is safe across operating systems
 	inline void ReleaseReference()
@@ -118,6 +117,10 @@ class EntityReadReference : public EntityReferenceWithLock<Concurrency::ReadLock
 {
 public:
 	using EntityReferenceWithLock<Concurrency::ReadLock, Entity>::EntityReferenceWithLock;
+
+	//mark as noexcept for performance containers
+	EntityReadReference(EntityReadReference &&) noexcept = default;
+	EntityReadReference &operator=(EntityReadReference &&) noexcept = default;
 };
 
 //primary reference to be used when writing to an entity
@@ -125,6 +128,10 @@ class EntityWriteReference : public EntityReferenceWithLock<Concurrency::WriteLo
 {
 public:
 	using EntityReferenceWithLock<Concurrency::WriteLock, Entity>::EntityReferenceWithLock;
+
+	//mark as noexcept for performance containers
+	EntityWriteReference(EntityWriteReference &&) noexcept = default;
+	EntityWriteReference &operator=(EntityWriteReference &&) noexcept = default;
 };
 
 #else //not MULTITHREAD_SUPPORT
@@ -135,10 +142,12 @@ class EntityReadReference : public EntityReference<Entity>
 public:
 	using EntityReference<Entity>::EntityReference;
 
-	void ReleaseReference()
-	{
+	//mark as noexcept for performance containers
+	EntityReadReference(EntityReadReference &&) noexcept = default;
+	EntityReadReference &operator=(EntityReadReference &&) noexcept = default;
 
-	}
+	void ReleaseReference()
+	{ }
 };
 
 //primary reference to be used when writing to an entity
@@ -147,10 +156,12 @@ class EntityWriteReference : public EntityReference<Entity>
 public:
 	using EntityReference<Entity>::EntityReference;
 
-	void ReleaseReference()
-	{
+	//mark as noexcept for performance containers
+	EntityWriteReference(EntityWriteReference &&) noexcept = default;
+	EntityWriteReference &operator=(EntityWriteReference &&) noexcept = default;
 
-	}
+	void ReleaseReference()
+	{ }
 };
 
 #endif

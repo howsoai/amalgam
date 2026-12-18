@@ -25,10 +25,17 @@ public:
 	//Creates a new interpreter to run code and to store labels.
 	// If no entity is specified via nullptr, then it will run sandboxed
 	// if interpreter_constraints is not nullptr, then it will limit execution appropriately
-	Interpreter(EvaluableNodeManager *enm, RandomStream rand_stream,
+	inline Interpreter(EvaluableNodeManager *enm, RandomStream rand_stream,
 		std::vector<EntityWriteListener *> *write_listeners, PrintListener *print_listener,
 		InterpreterConstraints *interpreter_constraints,
-		Entity *t, Interpreter *calling_interpreter);
+		Entity *_entity, Interpreter *calling_interpreter)
+		: interpreterConstraints(interpreter_constraints), evaluableNodeManager(enm),
+		curEntity(_entity), writeListeners(write_listeners), printListener(print_listener),
+	#ifdef MULTITHREAD_SUPPORT
+		bottomOfScopeStack(true),
+	#endif
+		randomStream(rand_stream), callingInterpreter(calling_interpreter)
+	{ }
 
 	~Interpreter()
 	{}

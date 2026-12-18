@@ -586,7 +586,8 @@ public:
 						return EvaluableNodeReference(en, false);
 				}
 
-				if(immediate_result.Allows(EvaluableNodeRequestedValueTypes::Type::STRING_ID))
+				if(immediate_result.Allows(EvaluableNodeRequestedValueTypes::Type::STRING_ID)
+						|| immediate_result.Allows(EvaluableNodeRequestedValueTypes::Type::EXISTING_STRING_ID))
 					return EvaluableNodeReference(EvaluableNode::ToStringIDWithReference(en), true);
 
 				if(immediate_result.Allows(EvaluableNodeRequestedValueTypes::Type::NUMBER))

@@ -1,7 +1,7 @@
 //project headers:
-#include "StringManipulation.h"
-
 #include "FastMath.h"
+#include "PlatformSpecific.h"
+#include "StringManipulation.h"
 
 //3rd party headers:
 #include "swiftdtoa/SwiftDtoa.h"
@@ -19,7 +19,7 @@ std::string StringManipulation::NumberToString(double value)
 {
 	//first check for unusual values
 	if(FastIsNaN(value))
-		return ".null";
+		return std::string(nullString);
 	if(value == std::numeric_limits<double>::infinity())
 		return ".infinity";
 	if(value == -std::numeric_limits<double>::infinity())
@@ -35,6 +35,16 @@ std::string StringManipulation::NumberToString(size_t value)
 	char buffer[std::numeric_limits<size_t>::digits10 + 1];
 	auto [end_ptr, error_code] = std::to_chars(std::begin(buffer), std::end(buffer), value);
 	return std::string(buffer, end_ptr);
+}
+
+std::pair<double, bool> StringManipulation::StringToNumber(std::string_view string)
+{
+	if(string == ".infinity")
+		return {std::numeric_limits<double>::infinity(), true};
+	if(string == "-.infinity")
+		return {-std::numeric_limits<double>::infinity(), true};
+
+	return Platform_StringToNumber(string);
 }
 
 std::string StringManipulation::RemoveFirstToken(std::string &str)

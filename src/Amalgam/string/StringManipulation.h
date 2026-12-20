@@ -11,6 +11,15 @@ namespace StringManipulation
 	std::string NumberToString(double value);
 	std::string NumberToString(size_t value);
 
+	std::pair<double, bool> StringToNumber(std::string_view string);
+
+	inline constexpr std::string_view nullString(".null");
+	inline constexpr std::string_view trueString(".true");
+	inline constexpr std::string_view falseString(".false");
+	inline constexpr std::string_view nullKeyString("\0.null");
+	inline constexpr std::string_view trueKeyString("\0.true");
+	inline constexpr std::string_view falseKeyString("\0.false");
+
 	//removes the first token from str and return the removed token
 	std::string RemoveFirstToken(std::string &str);
 

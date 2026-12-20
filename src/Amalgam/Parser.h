@@ -263,9 +263,6 @@ namespace EvaluableNodeParsing
 	//transforms the code_string_id into evaluable nodes
 	EvaluableNodeReference ParseFromKeyStringId(StringInternPool::StringID code_string_id, EvaluableNodeManager *enm);
 
-	//transforms the code_string_id into a StringId with reference
-	StringInternPool::StringID ParseFromKeyStringIdToStringIdWithReference(StringInternPool::StringID code_string_id);
-
 	//transforms the code_string_id into a number
 	double ParseNumberFromKeyStringId(StringInternPool::StringID code_string_id);
 
@@ -308,7 +305,7 @@ namespace EvaluableNodeParsing
 	static inline std::string_view GetUnparseStringFromKey(const StringInternPool::StringID &sid)
 	{
 		if(sid == string_intern_pool.NOT_A_STRING_ID)
-			return std::string_view(".null");
+			return StringManipulation::nullString;
 		auto sv = string_intern_pool.GetStringViewFromID(sid);
 		return std::string_view(sv.data() + 1, sv.size() - 1);
 	}

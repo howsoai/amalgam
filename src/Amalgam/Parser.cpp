@@ -930,17 +930,17 @@ EvaluableNode *Parser::GetNextToken(EvaluableNode *parent_node, bool parsing_ass
 
 		//check for special values
 		double value = 0.0;
-		if(s == ".null")
+		if(s == StringManipulation::nullString)
 		{
 			//token is already null
 			return new_token;
 		}
-		if(s == ".true")
+		if(s == StringManipulation::trueString)
 		{
 			new_token->SetTypeViaBoolValue(true, false);
 			return new_token;
 		}
-		else if(s == ".false")
+		else if(s == StringManipulation::falseString)
 		{
 			new_token->SetTypeViaBoolValue(false, false);
 			return new_token;
@@ -1178,7 +1178,9 @@ void Unparser::Unparse(EvaluableNode *tree, EvaluableNode *parent, bool expanded
 
 	if(tree == nullptr)
 	{
-		result.append(expanded_whitespace ? ".null\r\n" : ".null");
+		result.append(StringManipulation::nullString);
+		if(expanded_whitespace)
+			result.append("\r\n");
 		return;
 	}
 
@@ -1205,10 +1207,11 @@ void Unparser::Unparse(EvaluableNode *tree, EvaluableNode *parent, bool expanded
 		switch(tree_type)
 		{
 		case ENT_NULL:
-			result.append(".null");
+			result.append(StringManipulation::nullString);
 			break;
 		case ENT_BOOL:
-			result.append(tree->GetBoolValueReference() ? ".true" : ".false");
+			result.append(
+				tree->GetBoolValueReference() ? StringManipulation::trueString : StringManipulation::falseString);
 			break;
 		case ENT_NUMBER:
 			result.append(StringManipulation::NumberToString(tree->GetNumberValueReference()));
@@ -1218,7 +1221,7 @@ void Unparser::Unparse(EvaluableNode *tree, EvaluableNode *parent, bool expanded
 			auto sid = tree->GetStringIDReference();
 			if(sid == string_intern_pool.NOT_A_STRING_ID)
 			{
-				result.append(".null");
+				result.append(StringManipulation::nullString);
 			}
 			else //legitimate string
 			{
@@ -1655,7 +1658,7 @@ void Unparser::AppendAssocKeyValuePair(StringInternPool::StringID key_sid, Evalu
 
 	if(key_sid == string_intern_pool.NOT_A_STRING_ID)
 	{
-		result.append(".null");
+		result.append(StringManipulation::nullString);
 	}
 	else
 	{
@@ -1735,19 +1738,6 @@ EvaluableNodeReference ParseFromKeyStringId(StringInternPool::StringID code_stri
 	return node;
 }
 
-StringInternPool::StringID ParseFromKeyStringIdToStringIdWithReference(StringInternPool::StringID code_string_id)
-{
-	if(code_string_id == string_intern_pool.NOT_A_STRING_ID) [[unlikely]]
-		return string_intern_pool.NOT_A_STRING_ID;
-
-	std::string_view code_string = string_intern_pool.GetStringViewFromID(code_string_id);
-	if(code_string.size() == 0 || code_string[0] != '\0')
-		return string_intern_pool.CreateStringReference(code_string_id);
-
-	std::string escaped_string(&code_string[1], code_string.size() - 1);
-	return string_intern_pool.CreateStringReference(escaped_string);
-}
-
 double ParseNumberFromKeyStringId(StringInternPool::StringID code_string_id)
 {
 	if(code_string_id == string_intern_pool.NOT_A_STRING_ID) [[unlikely]]
@@ -1759,7 +1749,7 @@ double ParseNumberFromKeyStringId(StringInternPool::StringID code_string_id)
 
 	std::string_view escaped_string(&code_string[1], code_string.size() - 1);
 
-	auto [number_value, success] = Platform_StringToNumber(escaped_string);
+	auto [number_value, success] = StringManipulation::StringToNumber(escaped_string);
 	if(!success)
 		return std::numeric_limits<double>::quiet_NaN();
 

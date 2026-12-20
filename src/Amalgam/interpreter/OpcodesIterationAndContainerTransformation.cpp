@@ -3102,9 +3102,12 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_CURRENT_INDEX(EvaluableNod
 	{
 		if(immediate_result.AnyPrimitiveImmediateType())
 		{
-			if(immediate_result.Allows(EvaluableNodeRequestedValueTypes::Type::STRING_ID)
-					|| immediate_result.Allows(EvaluableNodeRequestedValueTypes::Type::EXISTING_STRING_ID))
-				return EvaluableNodeReference(enivwt.nodeValue.stringID);
+			if(immediate_result.Allows(EvaluableNodeRequestedValueTypes::Type::STRING_ID) ||
+				immediate_result.Allows(EvaluableNodeRequestedValueTypes::Type::EXISTING_STRING_ID))
+			{
+				if(!EvaluableNodeParsing::DoesStringIdNeedUnparsingToKey(enivwt.nodeValue.stringID))
+					return EvaluableNodeReference(enivwt.nodeValue.stringID);
+			}
 
 			if(immediate_result.Allows(EvaluableNodeRequestedValueTypes::Type::NUMBER))
 			{
@@ -3114,9 +3117,19 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_CURRENT_INDEX(EvaluableNod
 					return EvaluableNodeReference(value);
 			}
 
-			//parse into key, which may be the same StringID if not escaped and desired to be in an immediate format
-			auto cur_index_sid = EvaluableNodeParsing::ParseFromKeyStringIdToStringIdWithReference(enivwt.nodeValue.stringID);
-			return EvaluableNodeReference(cur_index_sid, true);
+			if(immediate_result.Allows(EvaluableNodeRequestedValueTypes::Type::BOOL))
+			{
+				if(enivwt.nodeValue.stringID == StringManipulation::trueKeyString)
+					return EvaluableNodeReference(true);
+				if(enivwt.nodeValue.stringID == StringManipulation::falseKeyString)
+					return EvaluableNodeReference(false);
+			}
+
+			if(immediate_result.Allows(EvaluableNodeRequestedValueTypes::Type::NULL_VALUE))
+			{
+				if(enivwt.nodeValue.stringID == StringManipulation::nullKeyString)
+					return EvaluableNodeReference::Null();
+			}
 		}
 
 		return EvaluableNodeParsing::ParseFromKeyStringId(enivwt.nodeValue.stringID, evaluableNodeManager);

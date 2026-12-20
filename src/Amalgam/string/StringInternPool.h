@@ -171,11 +171,11 @@ public:
 		return s.size() <= inlineCapacity;
 	}
 
+	//returns true if it is an inline string (short enough and not null)
 	inline bool IsInlineString() const noexcept
 	{
-		//make sure not nullptr and bit is set
-		return (pointerOrShortString != nullptr)
-			&& (reinterpret_cast<uint64_t>(pointerOrShortString) & inlineMask) != 0;
+		//make sure bit is not set
+		return (reinterpret_cast<uint64_t>(pointerOrShortString) & inlineMask) != 0;
 	}
 
 	inline size_t InlineStringLength() const noexcept

@@ -3102,9 +3102,12 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_CURRENT_INDEX(EvaluableNod
 	{
 		if(immediate_result.AnyPrimitiveImmediateType())
 		{
-			if(immediate_result.Allows(EvaluableNodeRequestedValueTypes::Type::STRING_ID)
-					|| immediate_result.Allows(EvaluableNodeRequestedValueTypes::Type::EXISTING_STRING_ID))
-				return EvaluableNodeReference(enivwt.nodeValue.stringID);
+			if(immediate_result.Allows(EvaluableNodeRequestedValueTypes::Type::STRING_ID) ||
+				immediate_result.Allows(EvaluableNodeRequestedValueTypes::Type::EXISTING_STRING_ID))
+			{
+				if(!EvaluableNodeParsing::DoesStringIdNeedUnparsingToKey(enivwt.nodeValue.stringID))
+					return EvaluableNodeReference(enivwt.nodeValue.stringID);
+			}
 
 			if(immediate_result.Allows(EvaluableNodeRequestedValueTypes::Type::NUMBER))
 			{

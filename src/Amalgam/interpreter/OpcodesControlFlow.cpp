@@ -714,26 +714,32 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_APPLY(EvaluableNode *en, E
 
 	//change source type
 	if(source == nullptr)
-		source.SetReference(evaluableNodeManager->AllocNode(ENT_NULL));
-	evaluableNodeManager->EnsureNodeIsModifiable(source);
-	source->SetType(new_type, true);
-
-	//prepend any params
-	if(source->IsOrderedArray())
 	{
-		auto &type_node_ocn = type_node->GetOrderedChildNodes();
-		if(type_node_ocn.size() > 0)
-		{
-			auto &source_ocn = source->GetOrderedChildNodesReference();
-			source_ocn.insert(
-				begin(source_ocn), begin(type_node_ocn), end(type_node_ocn));
-			source.UpdatePropertiesBasedOnAttachedNode(type_node);
+		source.SetReference(evaluableNodeManager->AllocNode(ENT_NULL));
+	}
+	else
+	{
+		evaluableNodeManager->EnsureNodeIsModifiable(source);
+		source->SetType(new_type, true);
 
-			//can transfer ownership of the nodes, so can be freed below
-			if(type_node.unique && !type_node->GetNeedCycleCheck())
-				type_node_ocn.clear();
+		//prepend any params
+		if(source->IsOrderedArray())
+		{
+			auto &type_node_ocn = type_node->GetOrderedChildNodes();
+			if(type_node_ocn.size() > 0)
+			{
+				auto &source_ocn = source->GetOrderedChildNodesReference();
+				source_ocn.insert(
+					begin(source_ocn), begin(type_node_ocn), end(type_node_ocn));
+				source.UpdatePropertiesBasedOnAttachedNode(type_node);
+
+				//can transfer ownership of the nodes, so can be freed below
+				if(type_node.unique && !type_node->GetNeedCycleCheck())
+					type_node_ocn.clear();
+			}
 		}
 	}
+
 	evaluableNodeManager->FreeNodeTreeIfPossible(type_node);
 	node_stack.PopEvaluableNode();
 

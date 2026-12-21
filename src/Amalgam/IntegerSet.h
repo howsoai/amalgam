@@ -560,7 +560,7 @@ public:
 	}
 
 	//returns the first id in the hash, or size_t::max if there are no ids in the hash
-	size_t First()
+	inline size_t First()
 	{
 		size_t bucket = 0;
 		size_t bit = 0;
@@ -593,9 +593,14 @@ public:
 		//there's leftover bits set, find the next
 		if(bitBucket[bucket] > 0)
 		{
-			while((bitBucket[bucket] & (1ULL << bit)) == 0)
-				bit++;
-			return;
+			uint64_t mask = ~((1ULL << bit) - 1);
+			uint64_t masked = bitBucket[bucket] & mask;
+
+			if(masked != 0)
+			{
+				bit = std::countr_zero(masked);
+				return;
+			}
 		}
 
 		//empty bucket, skip until find non-empty or run out of buckets

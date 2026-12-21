@@ -433,8 +433,8 @@ public:
 		size_t indices_per_bucket = num_indices / num_buckets;
 		if(indices_per_bucket >= 2)
 		{
-			size_t last_full_bucket = end_index / 64;
-			for(size_t bucket = 0; bucket < last_full_bucket; bucket++)
+			size_t last_bucket = end_index / 64;
+			for(size_t bucket = 0; bucket < last_bucket; bucket++)
 			{
 				uint64_t bucket_bits = bitBucket[bucket];
 				//iterate over bits, clearing each when processed
@@ -447,13 +447,13 @@ public:
 			}
 
 			//iterate over any left in the last partial bucket
-			size_t last_bucket_index_start = last_full_bucket * 64;
+			size_t last_bucket_index_start = last_bucket * 64;
 			if(last_bucket_index_start < end_index)
 			{
 				//mask off bits beyond end_index
 				size_t bits_to_keep = end_index - last_bucket_index_start;
 				uint64_t mask = (bits_to_keep == 64) ? ~0ULL : (1ULL << bits_to_keep) - 1;
-				uint64_t bucket_bits = (bitBucket[last_full_bucket] & mask);
+				uint64_t bucket_bits = (bitBucket[last_bucket] & mask);
 
 				//iterate over bits, clearing each when processed
 				while(bucket_bits)
@@ -501,7 +501,8 @@ public:
 		size_t sparser_indices_per_bucket = sparser_num_buckets / sparser_num_buckets;
 		if(sparser_indices_per_bucket >= 16)
 		{
-			for(size_t bucket = 0; bucket < num_buckets; bucket++)
+			size_t last_bucket = end_index / 64;
+			for(size_t bucket = 0; bucket < last_bucket; bucket++)
 			{
 				uint64_t bucket_bits = (sparser_bais.bitBucket[bucket] & denser_bais.bitBucket[bucket]);
 				//iterate over bits, clearing each when processed
@@ -514,13 +515,13 @@ public:
 			}
 
 			//iterate over any left in the last partial bucket
-			size_t last_bucket_index_start = num_buckets * 64;
+			size_t last_bucket_index_start = last_bucket * 64;
 			if(last_bucket_index_start < end_index)
 			{
 				//mask off bits beyond end_index
 				size_t bits_to_keep = end_index - last_bucket_index_start;
 				uint64_t mask = (bits_to_keep == 64) ? ~0ULL : (1ULL << bits_to_keep) - 1;
-				uint64_t bucket_bits = (sparser_bais.bitBucket[num_buckets] & denser_bais.bitBucket[num_buckets] & mask);
+				uint64_t bucket_bits = (sparser_bais.bitBucket[last_bucket] & denser_bais.bitBucket[last_bucket] & mask);
 
 				//iterate over bits, clearing each when processed
 				while(bucket_bits)

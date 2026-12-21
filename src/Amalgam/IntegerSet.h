@@ -437,7 +437,7 @@ public:
 			for(size_t bucket = 0; bucket < last_full_bucket; bucket++)
 			{
 				uint64_t bucket_bits = bitBucket[bucket];
-				//clear the bits already processed
+				//iterate over bits, clearing each when processed
 				while(bucket_bits)
 				{
 					size_t bit = std::countr_zero(bucket_bits);
@@ -450,16 +450,16 @@ public:
 			size_t last_bucket_index_start = last_full_bucket * 64;
 			if(last_bucket_index_start < end_index)
 			{
-				uint64_t bucket_bits = bitBucket[last_full_bucket];
-				//clear the bits already processed
+				//mask off bits beyond end_index
+				size_t bits_to_keep = end_index - last_bucket_index_start;
+				uint64_t mask = (bits_to_keep == 64) ? ~0ULL : (1ULL << bits_to_keep) - 1;
+				uint64_t bucket_bits = (bitBucket[last_full_bucket] & mask);
+
+				//iterate over bits, clearing each when processed
 				while(bucket_bits)
 				{
 					int bit = std::countr_zero(bucket_bits);
-					size_t actual_index = last_bucket_index_start + bit;
-					//TODO 26482: change this to a bitmask instead of a branch
-					if(actual_index >= end_index)
-						break;
-					func(actual_index);
+					func(last_bucket_index_start + bit);
 					bucket_bits &= ~(1ULL << bit);
 				}
 			}
@@ -504,7 +504,7 @@ public:
 			for(size_t bucket = 0; bucket < num_buckets; bucket++)
 			{
 				uint64_t bucket_bits = (sparser_bais.bitBucket[bucket] & denser_bais.bitBucket[bucket]);
-				//clear the bits already processed
+				//iterate over bits, clearing each when processed
 				while(bucket_bits)
 				{
 					size_t bit = std::countr_zero(bucket_bits);
@@ -517,16 +517,16 @@ public:
 			size_t last_bucket_index_start = num_buckets * 64;
 			if(last_bucket_index_start < end_index)
 			{
-				uint64_t bucket_bits = (sparser_bais.bitBucket[num_buckets] & denser_bais.bitBucket[num_buckets])
-				//clear the bits already processed
+				//mask off bits beyond end_index
+				size_t bits_to_keep = end_index - last_bucket_index_start;
+				uint64_t mask = (bits_to_keep == 64) ? ~0ULL : (1ULL << bits_to_keep) - 1;
+				uint64_t bucket_bits = (sparser_bais.bitBucket[num_buckets] & denser_bais.bitBucket[num_buckets] & mask);
+
+				//iterate over bits, clearing each when processed
 				while(bucket_bits)
 				{
 					int bit = std::countr_zero(bucket_bits);
-					size_t actual_index = last_bucket_index_start + bit;
-					//TODO 26482: change this to a bitmask instead of a branch
-					if(actual_index >= end_index)
-						break;
-					func(actual_index);
+					func(last_bucket_index_start + bit);
 					bucket_bits &= ~(1ULL << bit);
 				}
 			}

@@ -429,45 +429,39 @@ public:
 		size_t num_indices = size();
 		end_index = std::min(up_to_index, end_index);
 
-		//there are three loops optimized for different densities, high, medium high, and sparse
-		//the heuristics have been tuned by performance testing across a couple of CPU architectures
-		//and different data sets
+		//loops optimized for dense and sparse data
 		size_t indices_per_bucket = num_indices / num_buckets;
-		if(indices_per_bucket >= 48)
+		if(indices_per_bucket >= 2)
 		{
 			size_t last_full_bucket = end_index / 64;
-			size_t index = 0;
-
-			//increment index in the inner loop
 			for(size_t bucket = 0; bucket < last_full_bucket; bucket++)
 			{
 				uint64_t bucket_bits = bitBucket[bucket];
-				for(size_t bit = 0; bit < 64; bit++, index++)
+				//clear the bits already processed
+				while(bucket_bits)
 				{
-					uint64_t mask = (1ULL << bit);
-					if(bucket_bits & mask)
-						func(index);
+					size_t bit = std::countr_zero(bucket_bits);
+					func((bucket * 64) + bit);
+					bucket_bits &= ~(1ULL << bit);
 				}
 			}
 
 			//iterate over any left in the last partial bucket
-			if(index < end_index)
+			size_t last_bucket_index_start = last_full_bucket * 64;
+			if(last_bucket_index_start < end_index)
 			{
 				uint64_t bucket_bits = bitBucket[last_full_bucket];
-				for(size_t bit = 0; index < end_index; bit++, index++)
+				//clear the bits already processed
+				while(bucket_bits)
 				{
-					uint64_t mask = (1ULL << bit);
-					if(bucket_bits & mask)
-						func(index);
+					int bit = std::countr_zero(bucket_bits);
+					size_t actual_index = last_bucket_index_start + bit;
+					//TODO 26482: change this to a bitmask instead of a branch
+					if(actual_index >= end_index)
+						break;
+					func(actual_index);
+					bucket_bits &= ~(1ULL << bit);
 				}
-			}
-		}
-		else if(indices_per_bucket >= 32)
-		{
-			for(size_t index = 0; index < end_index; index++)
-			{
-				if(ContainsWithoutMaximumIndexCheck(index))
-					func(index);
 			}
 		}
 		else //use the iterator, which is more efficient when sparse
@@ -503,31 +497,38 @@ public:
 
 		size_t num_buckets = std::min(sparser_num_buckets, denser_num_buckets);
 
-		//there are three loops optimized for different densities, high, medium high, and sparse
-		//the heuristics have been tuned by performance testing across a couple of CPU architectures
-		//and different data sets
+		//loops optimized for dense and sparse data
 		size_t sparser_indices_per_bucket = sparser_num_buckets / sparser_num_buckets;
-		if(sparser_indices_per_bucket >= 48)
+		if(sparser_indices_per_bucket >= 16)
 		{
-			for(size_t bucket = 0, index = 0;
-				bucket < num_buckets; bucket++, index++)
+			for(size_t bucket = 0; bucket < num_buckets; bucket++)
 			{
 				uint64_t bucket_bits = (sparser_bais.bitBucket[bucket] & denser_bais.bitBucket[bucket]);
-				for(size_t bit = 0; bit < 64; bit++)
+				//clear the bits already processed
+				while(bucket_bits)
 				{
-					uint64_t mask = (1ULL << bit);
-					if(bucket_bits & mask)
-						func(index);
+					size_t bit = std::countr_zero(bucket_bits);
+					func((bucket * 64) + bit);
+					bucket_bits &= ~(1ULL << bit);
 				}
 			}
-		}
-		else if(sparser_indices_per_bucket >= 32)
-		{
-			for(size_t index = 0; index < end_index; index++)
+
+			//iterate over any left in the last partial bucket
+			size_t last_bucket_index_start = num_buckets * 64;
+			if(last_bucket_index_start < end_index)
 			{
-				if(sparser_bais.ContainsWithoutMaximumIndexCheck(index)
-						&& denser_bais.ContainsWithoutMaximumIndexCheck(index))
-					func(index);
+				uint64_t bucket_bits = (sparser_bais.bitBucket[num_buckets] & denser_bais.bitBucket[num_buckets])
+				//clear the bits already processed
+				while(bucket_bits)
+				{
+					int bit = std::countr_zero(bucket_bits);
+					size_t actual_index = last_bucket_index_start + bit;
+					//TODO 26482: change this to a bitmask instead of a branch
+					if(actual_index >= end_index)
+						break;
+					func(actual_index);
+					bucket_bits &= ~(1ULL << bit);
+				}
 			}
 		}
 		else //use the iterator, which is more efficient when sparse

@@ -495,8 +495,6 @@ public:
 		size_t end_index = std::min(up_to_index, sparser_end_integer);
 		end_index = std::min(end_index, denser_end_integer);
 
-		size_t num_buckets = std::min(sparser_num_buckets, denser_num_buckets);
-
 		//loops optimized for dense and sparse data
 		size_t sparser_indices_per_bucket = sparser_num_buckets / sparser_num_buckets;
 		if(sparser_indices_per_bucket >= 16)

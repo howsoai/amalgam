@@ -1270,8 +1270,8 @@ protected:
 	//if compute_surprisal is true, it will use a faster execution path
 	template<bool compute_surprisal = false>
 	__forceinline std::pair<bool, double> ResolveDistanceToNonMatchTargetValuesUnlessRejected(RepeatedGeneralizedDistanceEvaluator &r_dist_eval,
-		PartialSumCollection &partial_sums, size_t entity_index, std::vector<double> &min_distance_by_unpopulated_count, size_t num_features,
-		double reject_distance, std::vector<double> &min_unpopulated_distances, bool high_accuracy)
+		PartialSumCollection &partial_sums, size_t entity_index, const std::vector<double> &min_distance_by_unpopulated_count, size_t num_features,
+		double reject_distance, const std::vector<double> &min_unpopulated_distances, bool high_accuracy)
 	{
 		auto [num_calculated_features, distance] = partial_sums.GetNumFilledAndSum(entity_index);
 

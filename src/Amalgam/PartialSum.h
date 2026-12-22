@@ -156,7 +156,7 @@ public:
 	}
 
 	//performs both GetNumFilled and GetSum in one call
-	__forceinline std::pair<size_t, double> GetNumFilledAndSum(size_t partial_sum_index)
+	__forceinline std::pair<size_t, double> GetNumFilledAndSum(size_t partial_sum_index) const
 	{
 		size_t bucket_offset = bucketStride * partial_sum_index;
 		double sum = buffer[bucket_offset].sum;
@@ -186,14 +186,14 @@ public:
 	}
 
 	//returns a pointer to the SumOrMaskBucket indicating which indices have been computed
-	SumOrMaskBucket *GetPartialSumBucketPointer(size_t partial_sum_index)
+	const SumOrMaskBucket *GetPartialSumBucketPointer(size_t partial_sum_index) const
 	{
 		size_t offset = bucketStride * partial_sum_index + 1;
 		return &buffer[offset];
 	}
 
 	//returns true if the term of the sum at partial_sum_index and term_index has been accumulated yet, else false
-	__forceinline bool IsIndexComputed(size_t partial_sum_index, size_t term_index)
+	__forceinline bool IsIndexComputed(size_t partial_sum_index, size_t term_index) const
 	{
 		size_t bucket = GetBucketForIndex(term_index);
 		size_t mask = GetBucketBitForIndex(term_index);

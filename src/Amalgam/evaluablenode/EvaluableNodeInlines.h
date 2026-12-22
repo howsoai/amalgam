@@ -59,15 +59,16 @@ inline void EvaluableNode::InitializeType(EvaluableNodeType _type, StringInternP
 	{
 		type = ENT_NULL;
 		value.numberAndNullValueContainer.numberValue = std::numeric_limits<double>::quiet_NaN();
+		SetIsIdempotent(true);
 	}
 	else
 	{
 		type = _type;
 		value.stringValueContainer.stringID = string_intern_pool.CreateStringReference(string_id);
 		AnnotationsAndComments::Construct(value.stringValueContainer.annotationsAndComments);
+		SetIsIdempotent(type == ENT_STRING);
 	}
 
-	SetIsIdempotent(type == ENT_STRING);
 	SetNeedCycleCheck(false);
 }
 
@@ -143,7 +144,7 @@ inline void EvaluableNode::InitializeType(EvaluableNodeType _type)
 		SetIsIdempotent(true);
 		SetNeedCycleCheck(false);
 	}
-	if(DoesEvaluableNodeTypeUseBoolData(_type))
+	else if(DoesEvaluableNodeTypeUseBoolData(_type))
 	{
 		AnnotationsAndComments::Construct(value.boolValueContainer.annotationsAndComments);
 		value.boolValueContainer.boolValue = false;

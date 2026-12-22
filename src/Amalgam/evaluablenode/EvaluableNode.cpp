@@ -537,11 +537,7 @@ void EvaluableNode::SetType(EvaluableNodeType new_type, bool attempt_to_preserve
 	if(new_type == cur_type)
 		return;
 
-	if(    (DoesEvaluableNodeTypeUseNullData(cur_type)    && DoesEvaluableNodeTypeUseNullData(new_type))
-		|| (DoesEvaluableNodeTypeUseBoolData(cur_type)    && DoesEvaluableNodeTypeUseBoolData(new_type))
-		|| (DoesEvaluableNodeTypeUseNumberData(cur_type)  && DoesEvaluableNodeTypeUseNumberData(new_type))
-		|| (DoesEvaluableNodeTypeUseStringData(cur_type)  && DoesEvaluableNodeTypeUseStringData(new_type))
-		|| (DoesEvaluableNodeTypeUseAssocData(cur_type)   && DoesEvaluableNodeTypeUseAssocData(new_type))
+	if((DoesEvaluableNodeTypeUseAssocData(cur_type)   && DoesEvaluableNodeTypeUseAssocData(new_type))
 		|| (DoesEvaluableNodeTypeUseOrderedData(cur_type) && DoesEvaluableNodeTypeUseOrderedData(new_type)) )
 	{
 		type = new_type;
@@ -550,6 +546,13 @@ void EvaluableNode::SetType(EvaluableNodeType new_type, bool attempt_to_preserve
 		if(GetIsIdempotent() && !IsEvaluableNodeTypePotentiallyIdempotent(type))
 			SetIsIdempotent(false);
 
+		return;
+	}
+
+	if(DoesEvaluableNodeTypeUseStringData(cur_type) && DoesEvaluableNodeTypeUseStringData(new_type))
+	{
+		type = new_type;
+		SetIsIdempotent(new_type == ENT_STRING);
 		return;
 	}
 

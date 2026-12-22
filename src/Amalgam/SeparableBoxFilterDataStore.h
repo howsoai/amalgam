@@ -1287,13 +1287,13 @@ protected:
 		if(distance > reject_distance)
 			return {false, distance};
 
-		//use infinite loop with exit at the end to remove need for extra iterator increment
-		uint64_t *cur_bitmask = partial_sums.GetPartialSumIndexPointer(entity_index);
-		size_t bucket_index = 0;
+		//use infinite loop with exit when all features are calculated to remove need for extra iterator increment
+		auto *cur_bucket = partial_sums.GetPartialSumBucketPointer(entity_index);
+		size_t bucket_starting_bit = 0;
 		while(true)
 		{
 			//negate so bits indicate not yet computed
-			uint64_t bucket_bits = ~(*cur_bitmask);
+			uint64_t bucket_bits = ~(cur_bucket->mask);
 			//iterate over bits, clearing each when processed
 			while(bucket_bits)
 			{
@@ -1302,7 +1302,7 @@ protected:
 
 				//find next bit
 				size_t bit = std::countr_zero(bucket_bits);
-				const size_t query_feature_index = bucket_index + bit;
+				const size_t query_feature_index = bucket_starting_bit + bit;
 
 				distance += ComputeDistanceTermNonMatch<compute_surprisal>(r_dist_eval, entity_index, query_feature_index, high_accuracy);
 
@@ -1317,8 +1317,8 @@ protected:
 
 			//advance to the next bitmask; it will only make it here if it didn't return from num_uncalculated_features == 0,
 			// which means there are more feature buckets left
-			cur_bitmask++;
-			bucket_index += 64;
+			cur_bucket++;
+			bucket_starting_bit += 64;
 		}
 
 		//shouldn't make it here

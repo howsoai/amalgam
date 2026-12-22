@@ -715,29 +715,30 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_APPLY(EvaluableNode *en, E
 	//change source type
 	if(source == nullptr)
 	{
-		//allocate a node of new_type
-		source.SetReference(evaluableNodeManager->AllocNode(new_type));
+		//allocate a node of new_type, but if it's a terminal then leave as null
+		source.SetReference(evaluableNodeManager->AllocNode(
+			IsEvaluableNodeTypeTerminalNode(new_type) ? ENT_NULL: new_type));
 	}
 	else
 	{
 		evaluableNodeManager->EnsureNodeIsModifiable(source);
 		source->SetType(new_type, true);
+	}
 
-		//prepend any params
-		if(source->IsOrderedArray())
+	//prepend any params
+	if(source->IsOrderedArray())
+	{
+		auto &type_node_ocn = type_node->GetOrderedChildNodes();
+		if(type_node_ocn.size() > 0)
 		{
-			auto &type_node_ocn = type_node->GetOrderedChildNodes();
-			if(type_node_ocn.size() > 0)
-			{
-				auto &source_ocn = source->GetOrderedChildNodesReference();
-				source_ocn.insert(
-					begin(source_ocn), begin(type_node_ocn), end(type_node_ocn));
-				source.UpdatePropertiesBasedOnAttachedNode(type_node);
+			auto &source_ocn = source->GetOrderedChildNodesReference();
+			source_ocn.insert(
+				begin(source_ocn), begin(type_node_ocn), end(type_node_ocn));
+			source.UpdatePropertiesBasedOnAttachedNode(type_node);
 
-				//can transfer ownership of the nodes, so can be freed below
-				if(type_node.unique && !type_node->GetNeedCycleCheck())
-					type_node_ocn.clear();
-			}
+			//can transfer ownership of the nodes, so can be freed below
+			if(type_node.unique && !type_node->GetNeedCycleCheck())
+				type_node_ocn.clear();
 		}
 	}
 

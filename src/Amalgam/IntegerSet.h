@@ -628,7 +628,7 @@ public:
 	size_t GetNthElement(size_t n)
 	{
 		//if asking for something too big, return one past the last element (size)
-		if(n > numElements)
+		if(n >= numElements)
 			return GetEndInteger();
 
 		//fast forward using population count to find the bucket

@@ -83,6 +83,7 @@ inline void EvaluableNode::InitializeTypeWithReferenceHandoff(EvaluableNodeType 
 	{
 		type = ENT_NULL;
 		value.numberAndNullValueContainer.numberValue = std::numeric_limits<double>::quiet_NaN();
+		SetIsIdempotent(true);
 	}
 	else
 	{

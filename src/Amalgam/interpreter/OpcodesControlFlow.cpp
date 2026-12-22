@@ -715,7 +715,8 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_APPLY(EvaluableNode *en, E
 	//change source type
 	if(source == nullptr)
 	{
-		source.SetReference(evaluableNodeManager->AllocNode(ENT_NULL));
+		//allocate a node of new_type
+		source.SetReference(evaluableNodeManager->AllocNode(new_type));
 	}
 	else
 	{

@@ -52,7 +52,7 @@ public:
 		return std::end(integers);
 	}
 
-	//returns the nth id in the set by sorted order
+	//returns the nth id in the set by sorted order; returns one past the last integer if not valid
 	size_t GetNthElement(size_t n)
 	{
 		//if asking for something too big, just return last element (size)
@@ -495,7 +495,7 @@ public:
 		end_index = std::min(end_index, denser_end_integer);
 
 		//loops optimized for dense and sparse data
-		size_t sparser_indices_per_bucket = sparser_num_buckets / sparser_num_buckets;
+		size_t sparser_indices_per_bucket = (sparser_num_buckets > 0 ? sparser_bais.size() / sparser_num_buckets : 0);
 		if(sparser_indices_per_bucket >= 16)
 		{
 			size_t last_bucket = end_index / 64;
@@ -624,10 +624,10 @@ public:
 		return GetIndexFromBucketAndBit(bucket, bit);
 	}
 
-	//returns the nth id in the set by sorted order
+	//returns the nth id in the set by sorted order; returns one past the last integer if not valid
 	size_t GetNthElement(size_t n)
 	{
-		//if asking for something too big, just return last element (size)
+		//if asking for something too big, return one past the last element (size)
 		if(n > numElements)
 			return GetEndInteger();
 
@@ -644,25 +644,12 @@ public:
 			iteration += bucket_count;
 		}
 
-		//start iterating from the bucket where the bit was found
-		// want to enter the loop at least once, even if iteration == n and have increments at the end,
-		// so a for loop doesn't quite work and neither does a do-while, hence the while(true)
-		size_t bit = 0;
-		while(true)
-		{
-			//find next bit
-			while((bitBucket[bucket] & (1ULL << bit)) == 0)
-				bit++;
+		//clear the lowest (n - iteration) set bits; the next bit that is set is the nth element
+		uint64_t bucket_bits = bitBucket[bucket];
+		for(size_t remaining = n - iteration; remaining > 0; remaining--)
+			bucket_bits &= bucket_bits - 1;
 
-			if(iteration == n)
-				break;
-
-			//move on to subsequent iteration and bit
-			iteration++;
-			bit++;
-		}
-
-		return GetIndexFromBucketAndBit(bucket, bit);
+		return GetIndexFromBucketAndBit(bucket, std::countr_zero(bucket_bits));
 	}
 
 	//does not uniformly get an element, first selects a bucket at random, then selects an element in the bucket at random
@@ -1386,7 +1373,7 @@ public:
 		}
 	}
 
-	//returns the nth id in the set by sorted order
+	//returns the nth id in the set by sorted order; returns one past the last integer if not valid
 	inline size_t GetNthElement(size_t n)
 	{
 		if(isSisContainer)

@@ -1315,7 +1315,8 @@ protected:
 				bucket_bits &= ~(1ULL << bit);
 			}
 
-			//advance to the next bitmask
+			//advance to the next bitmask; it will only make it here if it didn't return from num_uncalculated_features == 0,
+			// which means there are more feature buckets left
 			cur_bitmask++;
 			bucket_index += 64;
 		}

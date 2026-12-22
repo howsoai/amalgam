@@ -185,6 +185,13 @@ public:
 		return Iterator(0, &buffer[offset]);
 	}
 
+	//returns a pointer to the uint64_t bitmasks indicating which indices have been computed
+	uint64_t *GetPartialSumIndexPointer(size_t partial_sum_index)
+	{
+		size_t offset = bucketStride * partial_sum_index + 1;
+		return &buffer[offset].mask;
+	}
+
 	//returns true if the term of the sum at partial_sum_index and term_index has been accumulated yet, else false
 	__forceinline bool IsIndexComputed(size_t partial_sum_index, size_t term_index)
 	{

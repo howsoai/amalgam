@@ -1288,22 +1288,36 @@ protected:
 			return {false, distance};
 
 		//use infinite loop with exit at the end to remove need for extra iterator increment
-		for(auto it = partial_sums.BeginPartialSumIndex(entity_index); true; ++it)
+		uint64_t *cur_bitmask = partial_sums.GetPartialSumIndexPointer(entity_index);
+		size_t bucket_index = 0;
+		while(true)
 		{
-			if(it.IsIndexComputed())
-				continue;
+			//negate so bits indicate not yet computed
+			uint64_t bucket_bits = ~(*cur_bitmask);
+			//iterate over bits, clearing each when processed
+			while(bucket_bits)
+			{
+				//remove distance already added and reduce num_uncalculated_partial_sum_features
+				distance -= min_unpopulated_distances[--num_uncalculated_features];
 
-			//remove distance already added and reduce num_uncalculated_partial_sum_features
-			distance -= min_unpopulated_distances[--num_uncalculated_features];
+				//find next bit
+				size_t bit = std::countr_zero(bucket_bits);
+				const size_t query_feature_index = bucket_index + bit;
 
-			const size_t query_feature_index = *it;
-			distance += ComputeDistanceTermNonMatch<compute_surprisal>(r_dist_eval, entity_index, query_feature_index, high_accuracy);
+				distance += ComputeDistanceTermNonMatch<compute_surprisal>(r_dist_eval, entity_index, query_feature_index, high_accuracy);
 
-			//break out of the loop before the iterator is incremented to save a few cycles
-			//do this via logic to minimize the number of branches
-			bool unacceptable_distance = (distance > reject_distance);
-			if(unacceptable_distance || num_uncalculated_features == 0)
-				return {!unacceptable_distance, distance};
+				//break out of the loop before the iterator is incremented to save a few cycles
+				//do this via logic to minimize the number of branches
+				bool unacceptable_distance = (distance > reject_distance);
+				if(unacceptable_distance || num_uncalculated_features == 0)
+					return { !unacceptable_distance, distance };
+
+				bucket_bits &= ~(1ULL << bit);
+			}
+
+			//advance to the next bitmask
+			cur_bitmask++;
+			bucket_index += 64;
 		}
 
 		//shouldn't make it here

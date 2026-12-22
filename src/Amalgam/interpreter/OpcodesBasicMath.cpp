@@ -989,7 +989,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MAX(EvaluableNode *en, Eva
 			{
 				//do the comparison and keep the greater
 				double cur_value = ConvertNodeIntoNumberValueAndFreeIfPossible(interpreted_nodes[i]);
-				if(cur_value > result_value)
+				if(cur_value >= result_value)
 				{
 					value_found = true;
 					result_value = cur_value;
@@ -1058,7 +1058,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MIN(EvaluableNode *en, Eva
 			{
 				//do the comparison and keep the greater
 				double cur_value = ConvertNodeIntoNumberValueAndFreeIfPossible(interpreted_nodes[i]);
-				if(cur_value < result_value)
+				if(cur_value <= result_value)
 				{
 					value_found = true;
 					result_value = cur_value;

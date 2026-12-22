@@ -56,7 +56,7 @@ public:
 	size_t GetNthElement(size_t n)
 	{
 		//if asking for something too big, just return last element (size)
-		if(n > integers.size())
+		if(n >= integers.size())
 			return GetEndInteger();
 
 		return integers[n];

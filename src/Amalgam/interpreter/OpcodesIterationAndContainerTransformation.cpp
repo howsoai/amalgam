@@ -209,9 +209,13 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_RANGE(EvaluableNode *en, E
 					SetTopCurrentIndexInConstructionStack(i * range_step_size + range_start);
 
 					if(!operation.template Step<true>(*this, function, acc)) [[unlikely]]
+					{
+						PopConstructionContextAndGetExecutionSideEffectFlag();
 						return EvaluableNodeReference::Null();
+					}
 				}
 
+				PopConstructionContextAndGetExecutionSideEffectFlag();
 				return operation.Finish(acc);
 			});
 
@@ -614,7 +618,10 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MAP(EvaluableNode *en, Eva
 							SetTopCurrentValueInConstructionStack(list_ocn[i]);
 
 							if(!operation.template Step<true>(*this, function, acc)) [[unlikely]]
+							{
+								PopConstructionContextAndGetExecutionSideEffectFlag();
 								return EvaluableNodeReference::Null();
+							}
 						}
 
 						if(!PopConstructionContextAndGetExecutionSideEffectFlag())
@@ -742,7 +749,10 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MAP(EvaluableNode *en, Eva
 							SetTopCurrentValueInConstructionStack(map_node);
 
 							if(!operation.template Step<true>(*this, function, acc)) [[unlikely]]
+							{
+								PopConstructionContextAndGetExecutionSideEffectFlag();
 								return EvaluableNodeReference::Null();
+							}
 						}
 
 						if(!PopConstructionContextAndGetExecutionSideEffectFlag())

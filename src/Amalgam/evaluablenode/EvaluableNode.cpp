@@ -583,18 +583,14 @@ void EvaluableNode::SetType(EvaluableNodeType new_type, bool attempt_to_preserve
 	{
 		double number_value = 0.0;
 		if(attempt_to_preserve_value)
+		{
 			number_value = EvaluableNode::ToNumber(this);
+			if(FastIsNaN(number_value))
+				number_value = 0.0;
+		}
 
-		if(FastIsNaN(number_value))
-		{
-			new_type = ENT_NULL;
-			InitNullValue();
-		}
-		else
-		{
-			InitNumberValue();
-			GetNumberValueReference() = number_value;
-		}
+		InitNumberValue();
+		GetNumberValueReference() = number_value;
 
 		SetIsIdempotent(true);
 		SetNeedCycleCheck(false);
@@ -603,18 +599,14 @@ void EvaluableNode::SetType(EvaluableNodeType new_type, bool attempt_to_preserve
 	{
 		StringInternPool::StringID sid = string_intern_pool.emptyStringId;
 		if(attempt_to_preserve_value)
+		{
 			sid = EvaluableNode::ToStringIDWithReference(this);
-
-		if(sid == string_intern_pool.NOT_A_STRING_ID)
-		{
-			new_type = ENT_NULL;
-			InitNullValue();
+			if(sid == string_intern_pool.NOT_A_STRING_ID)
+				sid = string_intern_pool.emptyStringId;
 		}
-		else
-		{
-			InitStringValue();
-			GetStringIDReference() = sid;
-		}
+			
+		InitStringValue();
+		GetStringIDReference() = sid;
 
 		SetIsIdempotent(new_type == ENT_STRING);
 		SetNeedCycleCheck(false);

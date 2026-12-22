@@ -1578,8 +1578,8 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_SET_TYPE(EvaluableNode *en
 	auto source = InterpretNode(ocn[0], immediate_result.ToSimplestNodeValue());
 	if(source == nullptr)
 		source = EvaluableNodeReference(evaluableNodeManager->AllocNode(ENT_NULL), true);
-
-	evaluableNodeManager->EnsureNodeIsModifiable(source);
+	else
+		evaluableNodeManager->EnsureNodeIsModifiable(source);
 
 	auto node_stack = CreateOpcodeStackStateSaver(source);
 

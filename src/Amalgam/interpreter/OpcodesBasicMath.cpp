@@ -989,7 +989,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MAX(EvaluableNode *en, Eva
 			{
 				//do the comparison and keep the greater
 				double cur_value = ConvertNodeIntoNumberValueAndFreeIfPossible(interpreted_nodes[i]);
-				if(cur_value > result_value)
+				if(cur_value >= result_value)
 				{
 					value_found = true;
 					result_value = cur_value;
@@ -1058,7 +1058,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_MIN(EvaluableNode *en, Eva
 			{
 				//do the comparison and keep the greater
 				double cur_value = ConvertNodeIntoNumberValueAndFreeIfPossible(interpreted_nodes[i]);
-				if(cur_value < result_value)
+				if(cur_value <= result_value)
 				{
 					value_found = true;
 					result_value = cur_value;
@@ -1116,7 +1116,7 @@ static OpcodeInitializer _ENT_INDEX_MAX(ENT_INDEX_MAX, &Interpreter::InterpretNo
 });
 
 template<typename Compare>
-EvaluableNodeReference GetIndexMinMaxFromAssoc(EvaluableNodeReference interpreted_assoc,
+static EvaluableNodeReference GetIndexMinMaxFromAssoc(EvaluableNodeReference interpreted_assoc,
 	EvaluableNodeManager *enm, Compare compare, double compare_limit, EvaluableNodeRequestedValueTypes immediate_result)
 {
 	auto mcn = interpreted_assoc->GetMappedChildNodesViewOnAssoc();
@@ -1165,7 +1165,7 @@ EvaluableNodeReference GetIndexMinMaxFromAssoc(EvaluableNodeReference interprete
 }
 
 template<typename Compare>
-EvaluableNodeReference GetIndexMinMaxFromList(EvaluableNode *en, EvaluableNodeManager *enm,
+static EvaluableNodeReference GetIndexMinMaxFromList(EvaluableNode *en, EvaluableNodeManager *enm,
 	Compare compare, double compare_limit, EvaluableNodeRequestedValueTypes immediate_result)
 {
 	bool value_found = false;
@@ -1206,8 +1206,8 @@ EvaluableNodeReference GetIndexMinMaxFromList(EvaluableNode *en, EvaluableNodeMa
 }
 
 template<typename Compare>
-EvaluableNodeReference GetIndexMinMaxFromRemainingArgList(EvaluableNode *en, Interpreter *interpreter,
-	Compare compare, double compare_limit, EvaluableNodeRequestedValueTypes immediate_result)
+static EvaluableNodeReference GetIndexMinMaxFromRemainingArgList(EvaluableNode *en, EvaluableNode *first_value,
+	Interpreter *interpreter, Compare compare, double compare_limit, EvaluableNodeRequestedValueTypes immediate_result)
 {
 	double result_value = compare_limit;
 	std::vector<size_t> max_indices;
@@ -1219,7 +1219,7 @@ EvaluableNodeReference GetIndexMinMaxFromRemainingArgList(EvaluableNode *en, Int
 		return EvaluableNodeReference::Null();
 
 	//first node has already been interpreted and thus needs different handling
-	double candidate_zero = EvaluableNode::ToNumber(ocn[0]);
+	double candidate_zero = EvaluableNode::ToNumber(first_value);
 	if(!FastIsNaN(candidate_zero))
 	{
 		max_indices.push_back(0);
@@ -1271,7 +1271,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_INDEX_MAX(EvaluableNode *e
 		result = GetIndexMinMaxFromList(ocn_zero, evaluableNodeManager,
 			std::greater(), -std::numeric_limits<double>::infinity(), immediate_result);
 	else
-		return GetIndexMinMaxFromRemainingArgList(en, this,
+		return GetIndexMinMaxFromRemainingArgList(en, ocn_zero, this,
 			std::greater(), -std::numeric_limits<double>::infinity(), immediate_result);
 
 	evaluableNodeManager->FreeNodeTreeIfPossible(ocn_zero);
@@ -1321,7 +1321,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_INDEX_MIN(EvaluableNode *e
 		result = GetIndexMinMaxFromList(ocn_zero, evaluableNodeManager,
 			std::less(), std::numeric_limits<double>::infinity(), immediate_result);
 	else
-		return GetIndexMinMaxFromRemainingArgList(en, this,
+		return GetIndexMinMaxFromRemainingArgList(en, ocn_zero, this,
 			std::less(), std::numeric_limits<double>::infinity(), immediate_result);
 
 	evaluableNodeManager->FreeNodeTreeIfPossible(ocn_zero);

@@ -52,11 +52,11 @@ public:
 		return std::end(integers);
 	}
 
-	//returns the nth id in the set by sorted order
+	//returns the nth id in the set by sorted order; returns one past the last integer if not valid
 	size_t GetNthElement(size_t n)
 	{
 		//if asking for something too big, just return last element (size)
-		if(n > integers.size())
+		if(n >= integers.size())
 			return GetEndInteger();
 
 		return integers[n];
@@ -429,45 +429,39 @@ public:
 		size_t num_indices = size();
 		end_index = std::min(up_to_index, end_index);
 
-		//there are three loops optimized for different densities, high, medium high, and sparse
-		//the heuristics have been tuned by performance testing across a couple of CPU architectures
-		//and different data sets
+		//loops optimized for dense and sparse data
 		size_t indices_per_bucket = num_indices / num_buckets;
-		if(indices_per_bucket >= 48)
+		if(indices_per_bucket >= 2)
 		{
-			size_t last_full_bucket = end_index / 64;
-			size_t index = 0;
-
-			//increment index in the inner loop
-			for(size_t bucket = 0; bucket < last_full_bucket; bucket++)
+			size_t last_bucket = end_index / 64;
+			for(size_t bucket = 0; bucket < last_bucket; bucket++)
 			{
 				uint64_t bucket_bits = bitBucket[bucket];
-				for(size_t bit = 0; bit < 64; bit++, index++)
+				//iterate over bits, clearing each when processed
+				while(bucket_bits)
 				{
-					uint64_t mask = (1ULL << bit);
-					if(bucket_bits & mask)
-						func(index);
+					size_t bit = std::countr_zero(bucket_bits);
+					func((bucket * 64) + bit);
+					bucket_bits &= ~(1ULL << bit);
 				}
 			}
 
 			//iterate over any left in the last partial bucket
-			if(index < end_index)
+			size_t last_bucket_index_start = last_bucket * 64;
+			if(last_bucket_index_start < end_index)
 			{
-				uint64_t bucket_bits = bitBucket[last_full_bucket];
-				for(size_t bit = 0; index < end_index; bit++, index++)
+				//mask off bits beyond end_index
+				size_t bits_to_keep = end_index - last_bucket_index_start;
+				uint64_t mask = (bits_to_keep == 64) ? ~0ULL : (1ULL << bits_to_keep) - 1;
+				uint64_t bucket_bits = (bitBucket[last_bucket] & mask);
+
+				//iterate over bits, clearing each when processed
+				while(bucket_bits)
 				{
-					uint64_t mask = (1ULL << bit);
-					if(bucket_bits & mask)
-						func(index);
+					int bit = std::countr_zero(bucket_bits);
+					func(last_bucket_index_start + bit);
+					bucket_bits &= ~(1ULL << bit);
 				}
-			}
-		}
-		else if(indices_per_bucket >= 32)
-		{
-			for(size_t index = 0; index < end_index; index++)
-			{
-				if(ContainsWithoutMaximumIndexCheck(index))
-					func(index);
 			}
 		}
 		else //use the iterator, which is more efficient when sparse
@@ -496,38 +490,43 @@ public:
 		size_t sparser_num_buckets = (sparser_end_integer + 63) / 64;
 
 		size_t denser_end_integer = denser_bais.GetEndInteger();
-		size_t denser_num_buckets = (denser_end_integer + 63) / 64;
 
 		size_t end_index = std::min(up_to_index, sparser_end_integer);
 		end_index = std::min(end_index, denser_end_integer);
 
-		size_t num_buckets = std::min(sparser_num_buckets, denser_num_buckets);
-
-		//there are three loops optimized for different densities, high, medium high, and sparse
-		//the heuristics have been tuned by performance testing across a couple of CPU architectures
-		//and different data sets
-		size_t sparser_indices_per_bucket = sparser_num_buckets / sparser_num_buckets;
-		if(sparser_indices_per_bucket >= 48)
+		//loops optimized for dense and sparse data
+		size_t sparser_indices_per_bucket = (sparser_num_buckets > 0 ? sparser_bais.size() / sparser_num_buckets : 0);
+		if(sparser_indices_per_bucket >= 16)
 		{
-			for(size_t bucket = 0, index = 0;
-				bucket < num_buckets; bucket++, index++)
+			size_t last_bucket = end_index / 64;
+			for(size_t bucket = 0; bucket < last_bucket; bucket++)
 			{
 				uint64_t bucket_bits = (sparser_bais.bitBucket[bucket] & denser_bais.bitBucket[bucket]);
-				for(size_t bit = 0; bit < 64; bit++)
+				//iterate over bits, clearing each when processed
+				while(bucket_bits)
 				{
-					uint64_t mask = (1ULL << bit);
-					if(bucket_bits & mask)
-						func(index);
+					size_t bit = std::countr_zero(bucket_bits);
+					func((bucket * 64) + bit);
+					bucket_bits &= ~(1ULL << bit);
 				}
 			}
-		}
-		else if(sparser_indices_per_bucket >= 32)
-		{
-			for(size_t index = 0; index < end_index; index++)
+
+			//iterate over any left in the last partial bucket
+			size_t last_bucket_index_start = last_bucket * 64;
+			if(last_bucket_index_start < end_index)
 			{
-				if(sparser_bais.ContainsWithoutMaximumIndexCheck(index)
-						&& denser_bais.ContainsWithoutMaximumIndexCheck(index))
-					func(index);
+				//mask off bits beyond end_index
+				size_t bits_to_keep = end_index - last_bucket_index_start;
+				uint64_t mask = (bits_to_keep == 64) ? ~0ULL : (1ULL << bits_to_keep) - 1;
+				uint64_t bucket_bits = (sparser_bais.bitBucket[last_bucket] & denser_bais.bitBucket[last_bucket] & mask);
+
+				//iterate over bits, clearing each when processed
+				while(bucket_bits)
+				{
+					int bit = std::countr_zero(bucket_bits);
+					func(last_bucket_index_start + bit);
+					bucket_bits &= ~(1ULL << bit);
+				}
 			}
 		}
 		else //use the iterator, which is more efficient when sparse
@@ -560,7 +559,7 @@ public:
 	}
 
 	//returns the first id in the hash, or size_t::max if there are no ids in the hash
-	size_t First()
+	inline size_t First()
 	{
 		size_t bucket = 0;
 		size_t bit = 0;
@@ -593,9 +592,14 @@ public:
 		//there's leftover bits set, find the next
 		if(bitBucket[bucket] > 0)
 		{
-			while((bitBucket[bucket] & (1ULL << bit)) == 0)
-				bit++;
-			return;
+			uint64_t mask = ~((1ULL << bit) - 1);
+			uint64_t masked = bitBucket[bucket] & mask;
+
+			if(masked != 0)
+			{
+				bit = std::countr_zero(masked);
+				return;
+			}
 		}
 
 		//empty bucket, skip until find non-empty or run out of buckets
@@ -620,11 +624,11 @@ public:
 		return GetIndexFromBucketAndBit(bucket, bit);
 	}
 
-	//returns the nth id in the set by sorted order
+	//returns the nth id in the set by sorted order; returns one past the last integer if not valid
 	size_t GetNthElement(size_t n)
 	{
-		//if asking for something too big, just return last element (size)
-		if(n > numElements)
+		//if asking for something too big, return one past the last element (size)
+		if(n >= numElements)
 			return GetEndInteger();
 
 		//fast forward using population count to find the bucket
@@ -640,25 +644,12 @@ public:
 			iteration += bucket_count;
 		}
 
-		//start iterating from the bucket where the bit was found
-		// want to enter the loop at least once, even if iteration == n and have increments at the end,
-		// so a for loop doesn't quite work and neither does a do-while, hence the while(true)
-		size_t bit = 0;
-		while(true)
-		{
-			//find next bit
-			while((bitBucket[bucket] & (1ULL << bit)) == 0)
-				bit++;
+		//clear the lowest (n - iteration) set bits; the next bit that is set is the nth element
+		uint64_t bucket_bits = bitBucket[bucket];
+		for(size_t remaining = n - iteration; remaining > 0; remaining--)
+			bucket_bits &= bucket_bits - 1;
 
-			if(iteration == n)
-				break;
-
-			//move on to subsequent iteration and bit
-			iteration++;
-			bit++;
-		}
-
-		return GetIndexFromBucketAndBit(bucket, bit);
+		return GetIndexFromBucketAndBit(bucket, std::countr_zero(bucket_bits));
 	}
 
 	//does not uniformly get an element, first selects a bucket at random, then selects an element in the bucket at random
@@ -1382,7 +1373,7 @@ public:
 		}
 	}
 
-	//returns the nth id in the set by sorted order
+	//returns the nth id in the set by sorted order; returns one past the last integer if not valid
 	inline size_t GetNthElement(size_t n)
 	{
 		if(isSisContainer)

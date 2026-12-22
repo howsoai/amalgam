@@ -537,11 +537,7 @@ void EvaluableNode::SetType(EvaluableNodeType new_type, bool attempt_to_preserve
 	if(new_type == cur_type)
 		return;
 
-	if(    (DoesEvaluableNodeTypeUseNullData(cur_type)    && DoesEvaluableNodeTypeUseNullData(new_type))
-		|| (DoesEvaluableNodeTypeUseBoolData(cur_type)    && DoesEvaluableNodeTypeUseBoolData(new_type))
-		|| (DoesEvaluableNodeTypeUseNumberData(cur_type)  && DoesEvaluableNodeTypeUseNumberData(new_type))
-		|| (DoesEvaluableNodeTypeUseStringData(cur_type)  && DoesEvaluableNodeTypeUseStringData(new_type))
-		|| (DoesEvaluableNodeTypeUseAssocData(cur_type)   && DoesEvaluableNodeTypeUseAssocData(new_type))
+	if((DoesEvaluableNodeTypeUseAssocData(cur_type)   && DoesEvaluableNodeTypeUseAssocData(new_type))
 		|| (DoesEvaluableNodeTypeUseOrderedData(cur_type) && DoesEvaluableNodeTypeUseOrderedData(new_type)) )
 	{
 		type = new_type;
@@ -550,6 +546,13 @@ void EvaluableNode::SetType(EvaluableNodeType new_type, bool attempt_to_preserve
 		if(GetIsIdempotent() && !IsEvaluableNodeTypePotentiallyIdempotent(type))
 			SetIsIdempotent(false);
 
+		return;
+	}
+
+	if(DoesEvaluableNodeTypeUseStringData(cur_type) && DoesEvaluableNodeTypeUseStringData(new_type))
+	{
+		type = new_type;
+		SetIsIdempotent(new_type == ENT_STRING);
 		return;
 	}
 
@@ -583,18 +586,14 @@ void EvaluableNode::SetType(EvaluableNodeType new_type, bool attempt_to_preserve
 	{
 		double number_value = 0.0;
 		if(attempt_to_preserve_value)
+		{
 			number_value = EvaluableNode::ToNumber(this);
+			if(FastIsNaN(number_value))
+				number_value = 0.0;
+		}
 
-		if(FastIsNaN(number_value))
-		{
-			new_type = ENT_NULL;
-			InitNullValue();
-		}
-		else
-		{
-			InitNumberValue();
-			GetNumberValueReference() = number_value;
-		}
+		InitNumberValue();
+		GetNumberValueReference() = number_value;
 
 		SetIsIdempotent(true);
 		SetNeedCycleCheck(false);
@@ -603,18 +602,14 @@ void EvaluableNode::SetType(EvaluableNodeType new_type, bool attempt_to_preserve
 	{
 		StringInternPool::StringID sid = string_intern_pool.emptyStringId;
 		if(attempt_to_preserve_value)
+		{
 			sid = EvaluableNode::ToStringIDWithReference(this);
+			if(sid == string_intern_pool.NOT_A_STRING_ID)
+				sid = string_intern_pool.emptyStringId;
+		}
 
-		if(sid == string_intern_pool.NOT_A_STRING_ID)
-		{
-			new_type = ENT_NULL;
-			InitNullValue();
-		}
-		else
-		{
-			InitStringValue();
-			GetStringIDReference() = sid;
-		}
+		InitStringValue();
+		GetStringIDReference() = sid;
 
 		SetIsIdempotent(new_type == ENT_STRING);
 		SetNeedCycleCheck(false);

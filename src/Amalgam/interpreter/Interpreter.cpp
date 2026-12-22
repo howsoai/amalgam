@@ -466,7 +466,10 @@ EvaluableNodeReference Interpreter::InterpretNodeIntoUniqueStringIDValueEvaluabl
 
 	auto type = result->GetType();
 	if(type != ENT_STRING && type != ENT_NULL)
-		result->SetType(ENT_STRING, true);
+	{
+		auto value = EvaluableNode::ToStringIDTakingReferenceAndClearing(result);
+		result->SetTypeViaStringIdValueWithReferenceHandoff(value);
+	}
 
 	return result;
 }
@@ -499,7 +502,10 @@ EvaluableNodeReference Interpreter::InterpretNodeIntoUniqueNumberValueOrNullEval
 
 	auto type = result->GetType();
 	if(type != ENT_NUMBER && type != ENT_NULL)
-		result->SetType(ENT_NUMBER, true);
+	{
+		double value = EvaluableNode::ToNumber(result);
+		result->SetTypeViaNumberValue(value);
+	}
 
 	return result;
 }

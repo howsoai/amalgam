@@ -715,9 +715,7 @@ EvaluableNodeReference Interpreter::InterpretNode_ENT_APPLY(EvaluableNode *en, E
 	//change source type
 	if(source == nullptr)
 	{
-		//allocate a node of new_type, but if it's a terminal then leave as null
-		source.SetReference(evaluableNodeManager->AllocNode(
-			IsEvaluableNodeTypeTerminalNode(new_type) ? ENT_NULL: new_type));
+		source = EvaluableNodeReference(evaluableNodeManager->AllocNode(new_type), true);
 	}
 	else
 	{

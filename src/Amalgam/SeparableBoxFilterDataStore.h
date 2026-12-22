@@ -1270,8 +1270,8 @@ protected:
 	//if compute_surprisal is true, it will use a faster execution path
 	template<bool compute_surprisal = false>
 	__forceinline std::pair<bool, double> ResolveDistanceToNonMatchTargetValuesUnlessRejected(RepeatedGeneralizedDistanceEvaluator &r_dist_eval,
-		PartialSumCollection &partial_sums, size_t entity_index, std::vector<double> &min_distance_by_unpopulated_count, size_t num_features,
-		double reject_distance, std::vector<double> &min_unpopulated_distances, bool high_accuracy)
+		PartialSumCollection &partial_sums, size_t entity_index, const std::vector<double> &min_distance_by_unpopulated_count, size_t num_features,
+		double reject_distance, const std::vector<double> &min_unpopulated_distances, bool high_accuracy)
 	{
 		auto [num_calculated_features, distance] = partial_sums.GetNumFilledAndSum(entity_index);
 
@@ -1287,23 +1287,38 @@ protected:
 		if(distance > reject_distance)
 			return {false, distance};
 
-		//use infinite loop with exit at the end to remove need for extra iterator increment
-		for(auto it = partial_sums.BeginPartialSumIndex(entity_index); true; ++it)
+		//use infinite loop with exit when all features are calculated to remove need for extra iterator increment
+		auto *cur_bucket = partial_sums.GetPartialSumBucketPointer(entity_index);
+		size_t bucket_starting_bit = 0;
+		while(true)
 		{
-			if(it.IsIndexComputed())
-				continue;
+			//negate so bits indicate not yet computed
+			uint64_t bucket_bits = ~(cur_bucket->mask);
+			//iterate over bits, clearing each when processed
+			while(bucket_bits)
+			{
+				//remove distance already added and reduce num_uncalculated_partial_sum_features
+				distance -= min_unpopulated_distances[--num_uncalculated_features];
 
-			//remove distance already added and reduce num_uncalculated_partial_sum_features
-			distance -= min_unpopulated_distances[--num_uncalculated_features];
+				//find next bit
+				size_t bit = std::countr_zero(bucket_bits);
+				const size_t query_feature_index = bucket_starting_bit + bit;
 
-			const size_t query_feature_index = *it;
-			distance += ComputeDistanceTermNonMatch<compute_surprisal>(r_dist_eval, entity_index, query_feature_index, high_accuracy);
+				distance += ComputeDistanceTermNonMatch<compute_surprisal>(r_dist_eval, entity_index, query_feature_index, high_accuracy);
 
-			//break out of the loop before the iterator is incremented to save a few cycles
-			//do this via logic to minimize the number of branches
-			bool unacceptable_distance = (distance > reject_distance);
-			if(unacceptable_distance || num_uncalculated_features == 0)
-				return {!unacceptable_distance, distance};
+				//break out of the loop before the iterator is incremented to save a few cycles
+				//do this via logic to minimize the number of branches
+				bool unacceptable_distance = (distance > reject_distance);
+				if(unacceptable_distance || num_uncalculated_features == 0)
+					return { !unacceptable_distance, distance };
+
+				bucket_bits &= ~(1ULL << bit);
+			}
+
+			//advance to the next bitmask; it will only make it here if it didn't return from num_uncalculated_features == 0,
+			// which means there are more feature buckets left
+			cur_bucket++;
+			bucket_starting_bit += 64;
 		}
 
 		//shouldn't make it here

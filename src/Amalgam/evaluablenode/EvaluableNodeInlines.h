@@ -159,7 +159,7 @@ inline void EvaluableNode::InitializeType(EvaluableNodeType _type)
 	}
 	else if(DoesEvaluableNodeTypeUseStringData(_type))
 	{
-		value.stringValueContainer.stringID = StringInternPool::NOT_A_STRING_ID;
+		value.stringValueContainer.stringID = string_intern_pool.emptyStringId;
 		AnnotationsAndComments::Construct(value.stringValueContainer.annotationsAndComments);
 		SetIsIdempotent(_type == ENT_STRING);
 		SetNeedCycleCheck(false);

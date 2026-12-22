@@ -604,7 +604,7 @@ void EvaluableNode::SetType(EvaluableNodeType new_type, bool attempt_to_preserve
 			if(sid == string_intern_pool.NOT_A_STRING_ID)
 				sid = string_intern_pool.emptyStringId;
 		}
-			
+
 		InitStringValue();
 		GetStringIDReference() = sid;
 

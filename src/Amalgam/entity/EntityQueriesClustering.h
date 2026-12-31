@@ -8,16 +8,25 @@
 #include <vector>
 
 //Self-contained clustering for entities.  Cluster and node ids are contiguous integers,
-//so the intermediate maps are plain vectors
+//so the intermediate maps are plain vectors.
+//
+//Node-id convention used throughout: m is the number of input points being clustered.
+//Ids in [0, m) are individual points; ids >= m are internal nodes, where m + k is the
+//k-th single-linkage dendrogram node (which later doubles as a condensed-tree cluster
+//id).  Testing (id < m) distinguishes a point from an internal node, so one size_t can
+//refer uniformly to either.
+//
+//Size policy: the MINIMUM bounds (min cases, min mass) are enforced inside the
+//condensation, where "how many points / how much mass is under this branch" is a
+//tree-local, monotone quantity and the guarantee is exact.  The MAXIMUM bounds (max
+//cases, max mass) CANNOT be enforced there: AssignClusterIds walks unselected
+//descendants up into the nearest selected ancestor, so a cluster's final membership is
+//the union of several nodes' leaf sets and is not any single node's subtree.  The maxima
+//are therefore enforced on the final labels, by re-partitioning only the groups that
+//violate them.  Clusters that fit the bounds are bit-identical to what the density model
+//produced.
 namespace EntityClustering
 {
-	//Node-id convention used throughout: m is the number of input points being
-	//clustered.  Ids in [0, m) are individual points; ids >= m are internal nodes,
-	//where m + k is the k-th single-linkage dendrogram node (which later doubles as a
-	//condensed-tree cluster id).  Testing (id < m) distinguishes a point from an
-	//internal node, so one size_t can refer uniformly to either.
-
-	//a candidate undirected edge with its mutual-reachability weight
 	struct Edge
 	{
 		//endpoint point id (< m)
@@ -44,9 +53,12 @@ namespace EntityClustering
 
 		//summed point weight of this subtree
 		double mass;
+
+		//number of points in this subtree
+		size_t count;
 	};
 
-	//a child node leaving its parent cluster at density level lambda (= 1 / weight).
+	//a child node leaving its parent cluster at density level lambda (= 1 / weight)
 	struct CondensedEdge
 	{
 		//cluster id of the parent (>= m)
@@ -60,10 +72,65 @@ namespace EntityClustering
 
 		//summed point weight of the child
 		double childMass;
+
+		//number of points in the child (1 for a point child)
+		size_t childCount;
 	};
 
-	//builds the minimum spanning tree (forest, if disconnected) via Kruskal's
-	//algorithm.  Returns accepted edges in ascending weight order.
+	//the four optional size bounds, normalised into one object so the call sites cannot
+	//drift out of sync.  A minimum of 0 / 0.0 is simply "no lower bound"; a maximum of 0
+	//(cases) or 0.0 (mass) means unbounded.
+	struct SizePolicy
+	{
+		size_t min_cases;
+		double min_mass;
+		size_t max_cases;
+		double max_mass;
+
+		//true if a branch holding (count, mass) is allowed to be a cluster
+		inline bool accepts_min(double mass, size_t count) const
+		{
+			return count >= min_cases && mass >= min_mass;
+		}
+
+		//true if (count, mass) violates an upper bound
+		inline bool exceeds_max(double mass, size_t count) const
+		{
+			return (max_cases != 0 && count > max_cases)
+				|| (max_mass > 0.0 && mass > max_mass);
+		}
+
+		inline bool accepts_max(double mass, size_t count) const
+		{
+			return !exceeds_max(mass, count);
+		}
+
+		inline bool has_max() const
+		{
+			return max_cases != 0 || max_mass > 0.0;
+		}
+	};
+
+	//Defensive normalisation.  A maximum below its matching minimum can never be met;
+	//raising it to the minimum avoids the degenerate case where every cluster is split
+	//and then deleted by the minimum filter (which would return all-noise).
+	inline SizePolicy NormalizeSizePolicy(size_t min_cluster_cases, double min_cluster_weight,
+		size_t max_cluster_cases, double max_cluster_weight)
+	{
+		SizePolicy p;
+		p.min_cases = min_cluster_cases;
+		p.min_mass = min_cluster_weight;
+		p.max_cases = max_cluster_cases;
+		p.max_mass = max_cluster_weight;
+		if(p.max_cases != 0 && p.max_cases < p.min_cases)
+			p.max_cases = p.min_cases;
+		if(p.max_mass > 0.0 && p.max_mass < p.min_mass)
+			p.max_mass = p.min_mass;
+		return p;
+	}
+
+	//builds the minimum spanning tree (forest, if disconnected) via Kruskal's algorithm.
+	//Returns accepted edges in ascending weight order.
 	inline std::vector<Edge> BuildMST(size_t m, std::vector<Edge> edges)
 	{
 		std::stable_sort(edges.begin(), edges.end(),
@@ -75,14 +142,14 @@ namespace EntityClustering
 			parent[i] = i;
 
 		auto find = [&](size_t x) -> size_t
-		{
-			while(parent[x] != x)
 			{
-				parent[x] = parent[parent[x]];
-				x = parent[x];
-			}
-			return x;
-		};
+				while(parent[x] != x)
+				{
+					parent[x] = parent[parent[x]];
+					x = parent[x];
+				}
+				return x;
+			};
 
 		std::vector<Edge> mst;
 		for(const Edge &e : edges)
@@ -101,9 +168,7 @@ namespace EntityClustering
 		return mst;
 	}
 
-	//Summed point weight of a node (point if < m, else internal subtree).  weight maps a
-	//point id to its weight; it is a template parameter rather than a std::function so it
-	//inlines with no call overhead and the caller can supply weights without a vector.
+	//Summed point weight of a node (point if < m, else internal subtree)
 	template<typename WeightFn>
 	inline double NodeMass(size_t node, size_t m, const WeightFn &weight_func,
 		const std::vector<SingleLinkageNode> &nodes)
@@ -111,13 +176,35 @@ namespace EntityClustering
 		return (node < m ? weight_func(node) : nodes[node - m].mass);
 	}
 
+	//Number of points under a node.  Not weight-dependent, so not templated.
+	inline size_t NodeCount(size_t node, size_t m, const std::vector<SingleLinkageNode> &nodes)
+	{
+		return (node < m ? 1 : nodes[node - m].count);
+	}
+
+	//Both size measures at once, so the two searches through `nodes` collapse into one.
+	template<typename WeightFn>
+	inline void NodeSize(size_t node, size_t m, const WeightFn &weight_func,
+		const std::vector<SingleLinkageNode> &nodes, double &mass, size_t &count)
+	{
+		if(node < m)
+		{
+			mass = weight_func(node);
+			count = 1;
+		}
+		else
+		{
+			mass = nodes[node - m].mass;
+			count = nodes[node - m].count;
+		}
+	}
+
 	//Builds the single-linkage dendrogram from the (ascending) MST edges.
-	//Each accepted merge becomes node id m + k with summed-weight mass.
-	//mst is taken by value: a moved-in argument is consumed and freed when this
-	//returns, so the caller need not hold the MST alive past this stage.
+	//Each accepted merge becomes node id m + k with summed mass and point count.
+	//mst is by const reference: Cluster() must keep it alive for the maximum-size pass.
 	template<typename WeightFn>
 	inline std::vector<SingleLinkageNode> BuildSingleLinkageTree(size_t m,
-		std::vector<Edge> mst, const WeightFn &weight_func)
+		const std::vector<Edge> &mst, const WeightFn &weight_func)
 	{
 		std::vector<SingleLinkageNode> nodes;
 		nodes.reserve(mst.size());
@@ -126,14 +213,14 @@ namespace EntityClustering
 		for(size_t i = 0; i < m; i++)
 			parent[i] = i;
 		auto find = [&](size_t x) -> size_t
-		{
-			while(parent[x] != x)
 			{
-				parent[x] = parent[parent[x]];
-				x = parent[x];
-			}
-			return x;
-		};
+				while(parent[x] != x)
+				{
+					parent[x] = parent[parent[x]];
+					x = parent[x];
+				}
+				return x;
+			};
 
 		//top node id currently representing each component (indexed by point id)
 		std::vector<size_t> comp_node(m);
@@ -152,6 +239,7 @@ namespace EntityClustering
 			node.rightChildId = nb;
 			node.weight = e.weight;
 			node.mass = NodeMass(na, m, weight_func, nodes) + NodeMass(nb, m, weight_func, nodes);
+			node.count = NodeCount(na, m, nodes) + NodeCount(nb, m, nodes);
 			size_t new_id = m + nodes.size();
 			nodes.push_back(node);
 
@@ -183,13 +271,19 @@ namespace EntityClustering
 		}
 	}
 
-	//Condenses the dendrogram: small branches fall out as noise, balanced splits
-	//create child clusters, single big branches continue the parent cluster.
-	//nodes is taken by value: a moved-in single-linkage tree is consumed and freed
-	//when this returns, so the caller need not hold it alive past this stage.
+	//Condenses the dendrogram against the MINIMUM bounds only.  Small branches fall out
+	//as noise, balanced splits create child clusters, a single big branch continues the
+	//parent cluster.
+	//
+	//Because both bounds are monotone under subtree inclusion (a child's leaf set is a
+	//subset of its parent's, so its count and mass are both <=), the num_big == 0/1/2
+	//classification below remains sound with the conjunctive predicate.
+	//
+	//nodes is taken by value: a moved-in single-linkage tree is consumed and freed when
+	//this returns.
 	template<typename WeightFn>
 	inline std::vector<CondensedEdge> CondenseTree(size_t m, std::vector<SingleLinkageNode> nodes,
-		const WeightFn &weight_func, double min_cluster_weight)
+		const WeightFn &weight_func, const SizePolicy &policy)
 	{
 		std::vector<CondensedEdge> result;
 		if(nodes.empty())
@@ -212,20 +306,22 @@ namespace EntityClustering
 		}
 
 		size_t next_cluster_id = m;	//condensed cluster ids live above point ids
-		//dendrogram node id -> the cluster id it belongs to, indexed by (node id - m),
-		//which is dense since node ids occupy [m, m + nodes.size())
+		//dendrogram node id -> the cluster id it belongs to, indexed by (node id - m)
 		std::vector<size_t> node_cluster_id(nodes.size(), std::numeric_limits<size_t>::max());
 
-		//seed the work list with the forest roots heavy enough to be clusters
-		std::vector<size_t> pending_nodes;	//internal node ids still to process
+		//seed the work list with the forest roots big enough to be clusters
+		std::vector<size_t> pending_nodes;
 		for(size_t k = 0; k < nodes.size(); k++)
 		{
 			size_t id = m + k;
 			if(!is_child[id])	//a root of the forest (one connected component)
 			{
-				//a component only becomes a cluster if its total mass meets the
-				//threshold; smaller components (e.g. scattered outliers) stay noise
-				if(NodeMass(id, m, weight_func, nodes) >= min_cluster_weight)
+				//a component only becomes a cluster if it meets BOTH lower bounds; smaller
+				//components (e.g. scattered outliers) stay noise
+				double mass;
+				size_t count;
+				NodeSize(id, m, weight_func, nodes, mass, count);
+				if(policy.accepts_min(mass, count))
 				{
 					node_cluster_id[id - m] = next_cluster_id++;
 					pending_nodes.push_back(id);
@@ -239,15 +335,6 @@ namespace EntityClustering
 		//depth-first search stack for CollectLeaves
 		std::vector<size_t> collect_stack;
 
-		//Walk each pending cluster node down the dendrogram.  The merge at this node
-		//happened at density level lambda = 1 / weight; classify its two children
-		//against min_cluster_weight to decide their fate:
-		// * a child too light to be a cluster dissolves here: its leaves fall out of
-		//    the current cluster as noise edges at this lambda;
-		// * when both children are heavy enough it is a genuine split, so each heavy
-		//    child is born as a new cluster id (and, if internal, queued for processing);
-		//  * when only one child is heavy the current cluster simply continues down
-		//    into it under the same cluster id, with no split recorded.
 		while(!pending_nodes.empty())
 		{
 			size_t id = pending_nodes.back();
@@ -256,15 +343,15 @@ namespace EntityClustering
 			const SingleLinkageNode &sn = nodes[id - m];
 			double lambda = (sn.weight > 0.0) ? 1.0 / sn.weight : lambda_max;
 
-			size_t children[2] = {sn.leftChildId, sn.rightChildId};
+			size_t children[2] = { sn.leftChildId, sn.rightChildId };
 			double masses[2];
+			size_t counts[2];
 			bool is_big[2];
 			for(int c = 0; c < 2; c++)
 			{
-				masses[c] = NodeMass(children[c], m, weight_func, nodes);
-				//a branch is big if its mass is sufficient
-				//no longer care if it's a leaf or a multi-point node
-				is_big[c] = (masses[c] >= min_cluster_weight);
+				NodeSize(children[c], m, weight_func, nodes, masses[c], counts[c]);
+				//a branch is big only if it clears BOTH lower bounds
+				is_big[c] = policy.accepts_min(masses[c], counts[c]);
 			}
 
 			int num_big = (is_big[0] ? 1 : 0) + (is_big[1] ? 1 : 0);
@@ -279,59 +366,45 @@ namespace EntityClustering
 					leaf_buffer.clear();
 					CollectLeaves(child, m, nodes, leaf_buffer, collect_stack);
 					for(size_t p : leaf_buffer)
-						result.push_back(CondensedEdge{cluster_id, p, lambda, weight_func(p)});
+						result.push_back(CondensedEdge{ cluster_id, p, lambda, weight_func(p), 1 });
 				}
 				else if(num_big == 2)
 				{
-					//genuine split: both sides are heavy enough to be their own clusters
+					//genuine split: both sides are big enough to be their own clusters
 					size_t child_cluster_id = next_cluster_id++;
-					result.push_back(CondensedEdge{cluster_id, child_cluster_id, lambda, masses[c]});
+					result.push_back(CondensedEdge{ cluster_id, child_cluster_id, lambda,
+						masses[c], counts[c] });
 					if(child >= m)
 					{
 						node_cluster_id[child - m] = child_cluster_id;
 						pending_nodes.push_back(child);
 					}
-					else	//a single heavy point that is itself a cluster
-						result.push_back(CondensedEdge{child_cluster_id, child, lambda_max, weight_func(child)});
+					else	//a single point that is itself a cluster
+						result.push_back(CondensedEdge{ child_cluster_id, child, lambda_max,
+							weight_func(child), 1 });
 				}
 				else
 				{
-					//only one side is big enough
-					//if the big side is a leaf, it's a heavy point
-					//if the big side is a multi-point node, it's a large cluster
-					//in both cases, it continues the current cluster
-
-					//however, if the other side was also big but was a leaf
-					//(which the count doesn't know), this is technically a split
-					//but with weights, a heavy leaf is a large object.
-
+					//only one side is big enough: the current cluster continues into it.
+					//A big leaf clears the bounds on its own merits (it has enough mass and,
+					//if min_cases == 1, enough cases), so it joins the current cluster.
 					if(child >= m)
 					{
 						node_cluster_id[child - m] = cluster_id;
 						pending_nodes.push_back(child);
 					}
 					else
-					{
-						//this is a heavy leaf.  if num_big was 1, it means
-						//the other side was small or was a leaf we didn't count
-						//in this case, it joins the current cluster_id.
-						result.push_back(CondensedEdge{cluster_id, child, lambda_max, weight_func(child)});
-					}
+						result.push_back(CondensedEdge{ cluster_id, child, lambda_max,
+							weight_func(child), 1 });
 				}
 			}
 		}
 		return result;
 	}
 
-	//Birth lambda (the density level 1/weight at which a cluster first appears as its
-	//own cluster) for every cluster id in the condensed tree.  A non-root cluster is
-	//born at the lambda of the condensed edge that split it off its parent; a root
-	//cluster (one that never splits off of anything) is born at lambda 0.
-	//Cluster ids are contiguous in [m, m + count), so the result is a vector indexed
-	//by (cluster id - m) rather than a hash map.
+	//Birth lambda for every cluster id in the condensed tree, indexed by (cluster id - m).
 	inline std::vector<double> ClusterBirthLambdas(size_t m, const std::vector<CondensedEdge> &condensed)
 	{
-		//cluster ids are contiguous from m; the count is one past the largest id seen
 		size_t count = 0;
 		for(const CondensedEdge &e : condensed)
 		{
@@ -340,7 +413,6 @@ namespace EntityClustering
 				count = std::max(count, e.childId - m + 1);
 		}
 
-		//roots never appear as a child, so they keep the default birth of 0
 		std::vector<double> birth(count, 0.0);
 		for(const CondensedEdge &e : condensed)
 		{
@@ -350,11 +422,7 @@ namespace EntityClustering
 		return birth;
 	}
 
-	//Stability of each cluster: sum over its departing children of
-	//childMass * (lambda_leave - lambda_birth).  birth is the vector returned by
-	//ClusterBirthLambdas (indexed by cluster id - m); it is passed in so the pipeline
-	//computes it only once and shares it with SelectClusters.  The result is indexed
-	//the same way.
+	//Excess-of-mass stability of each cluster, indexed by (cluster id - m).
 	inline std::vector<double> ComputeStabilities(size_t m,
 		const std::vector<CondensedEdge> &condensed, const std::vector<double> &birth)
 	{
@@ -365,12 +433,7 @@ namespace EntityClustering
 	}
 
 	//Excess-of-mass cluster selection.  Returns a per-cluster keep flag indexed by
-	//(cluster id - m): selected[ci] != 0 means cluster id (m + ci) is kept.  A lone
-	//whole-component root is never selected.
-	//stability and birth are taken by value (moved in) and freed when this returns,
-	//since selection is their last reader.  Both are indexed by (cluster id - m); birth
-	//is the ClusterBirthLambdas vector, shared with ComputeStabilities so it is computed
-	//once.
+	//(cluster id - m).  A lone whole-component root is never selected.
 	inline std::vector<char> SelectClusters(size_t m,
 		const std::vector<CondensedEdge> &condensed,
 		std::vector<double> stability,
@@ -379,7 +442,6 @@ namespace EntityClustering
 		size_t count = birth.size();
 		constexpr size_t no_parent = std::numeric_limits<size_t>::max();
 
-		//cluster -> parent cluster, and cluster -> child clusters, indexed by id - m
 		std::vector<size_t> cluster_parent(count, no_parent);
 		std::vector<std::vector<size_t>> children(count);
 		for(const CondensedEdge &e : condensed)
@@ -391,11 +453,6 @@ namespace EntityClustering
 			}
 		}
 
-		//process children before parents by descending birth lambda.  A child is
-		//born where it splits off its parent (a deeper, denser level), so its birth
-		//lambda is strictly greater than its parent's; sorting descending therefore
-		//guarantees every child is processed (and its propagated stability set)
-		//before its parent reads it.
 		std::vector<size_t> order(count);
 		for(size_t ci = 0; ci < count; ci++)
 			order[ci] = m + ci;
@@ -406,29 +463,18 @@ namespace EntityClustering
 		std::vector<char> selected(count, 0);
 
 		auto deselect_descendants = [&](size_t c)
-		{
-			std::vector<size_t> stack(children[c - m].begin(), children[c - m].end());
-			while(!stack.empty())
 			{
-				size_t d = stack.back();
-				stack.pop_back();
-				selected[d - m] = 0;
-				for(size_t g : children[d - m])
-					stack.push_back(g);
-			}
-		};
+				std::vector<size_t> stack(children[c - m].begin(), children[c - m].end());
+				while(!stack.empty())
+				{
+					size_t d = stack.back();
+					stack.pop_back();
+					selected[d - m] = 0;
+					for(size_t g : children[d - m])
+						stack.push_back(g);
+				}
+			};
 
-		//A root cluster has birth lambda 0 (it splits off from nothing).  The KNN
-		//candidate graph omits long inter-cluster links, so well-separated clusters
-		//arrive as a disconnected spanning forest: one root per cluster.  Rather than
-		//fabricating bridge edges to force them under one artificial root, we allow the
-		//multiple forest roots to be selected directly ("allow multiple tree roots").
-		//
-		//The single-root case keeps allow_single_cluster = false (matching scikit-learn's
-		//default): when there is exactly one root it is the whole-dataset cluster, which
-		//is never selected, so selection descends to genuine sub-clusters.  When there are
-		//two or more roots each is a genuinely separated population and is eligible for
-		//excess-of-mass selection like any other cluster.
 		size_t num_roots = 0;
 		for(size_t ci = 0; ci < count; ci++)
 		{
@@ -444,7 +490,6 @@ namespace EntityClustering
 
 			double own = stability[c - m];
 
-			//a lone whole-dataset root is never selectable; forest roots are
 			bool is_root = !(birth[c - m] > 0.0);
 			bool selectable = !is_root || num_roots >= 2;
 
@@ -455,18 +500,13 @@ namespace EntityClustering
 				propagated[c - m] = own;
 			}
 			else
-			{
-				//unselectable lone root, or children win: keep descendants and
-				//propagate their summed stability up
 				propagated[c - m] = sum_child;
-			}
 		}
 		return selected;
 	}
 
-	//Assigns a 1-based cluster id to each point: the nearest selected ancestor cluster
-	//of the cluster it falls out of, or 0 (noise) if no ancestor is selected.  selected
-	//is the per-cluster keep flag from SelectClusters (indexed by cluster id - m).
+	//Assigns a 1-based cluster id to each point: the nearest selected ancestor cluster of
+	//the cluster it falls out of, or 0 (noise) if no ancestor is selected.
 	inline std::vector<size_t> AssignClusterIds(size_t m,
 		const std::vector<CondensedEdge> &condensed,
 		const std::vector<char> &selected)
@@ -474,9 +514,7 @@ namespace EntityClustering
 		std::vector<size_t> cluster_ids(m, 0);
 		size_t count = selected.size();
 
-		//compact, deterministic 1-based ids; cluster ids are contiguous from m, so
-		//scanning the keep flags in order yields ascending selected-cluster order
-		std::vector<size_t> compact_id(count, 0);	//cluster id - m -> 1-based id (0 = unselected)
+		std::vector<size_t> compact_id(count, 0);
 		size_t next_compact = 1;
 		bool any_selected = false;
 		for(size_t ci = 0; ci < count; ci++)
@@ -520,21 +558,266 @@ namespace EntityClustering
 		return cluster_ids;
 	}
 
+	//Re-partitions every label group that violates a MAXIMUM bound into connected pieces.
+	//Groups that fit are not touched at all, so clusters below the cap are exactly what
+	//the density model produced.
+	//
+	//The partition of an oversized group is capped Kruskal: its MST edges are considered
+	//in ascending mutual-reachability order (mst is already sorted, so the per-group
+	//buckets come out sorted for free) and a merge is rejected once the merged piece
+	//would exceed max cases or max mass.  Every piece is therefore a connected clump
+	//built from the group's densest links, and every cut falls on the group's weakest
+	//links -- separating by lower density.  For a genuinely uniform group this
+	//degenerates to roughly balanced contiguous slices, which is the right fallback.
+	//
+	//Pieces that then violate a MINIMUM bound are relabelled 0 (noise), which keeps the
+	//invariant that every returned cluster satisfies all four bounds.  If that would
+	//rather not happen, delete the min filter in the assignment loop below.
+	inline void EnforceMaximums(std::vector<size_t> &cluster_ids, const std::vector<Edge> &mst,
+		const std::vector<double> &point_mass, const SizePolicy &policy)
+	{
+		const size_t m = cluster_ids.size();
+		if(m == 0 || !policy.has_max())
+			return;
+
+		size_t highest = 0;
+		for(size_t l : cluster_ids)
+			if(l > highest)
+				highest = l;
+		if(highest == 0)
+			return;	//everything is noise
+
+		const size_t nlabels = highest + 1;
+
+		//per-label census
+		std::vector<size_t> lcount(nlabels, 0);
+		std::vector<double> lmass(nlabels, 0.0);
+		for(size_t i = 0; i < m; i++)
+		{
+			size_t l = cluster_ids[i];
+			if(l != 0)
+			{
+				lcount[l]++;
+				lmass[l] += point_mass[i];
+			}
+		}
+
+		std::vector<char> over(nlabels, 0);
+		size_t n_over = 0;
+		for(size_t l = 1; l < nlabels; l++)
+		{
+			over[l] = policy.exceeds_max(lmass[l], lcount[l]) ? 1 : 0;
+			n_over += over[l];
+		}
+		if(n_over == 0)
+			return;
+
+		//CSR of member point ids, grouped by over-cap label
+		std::vector<size_t> start(nlabels + 1, 0);
+		size_t total = 0;
+		for(size_t l = 1; l < nlabels; l++)
+		{
+			start[l] = total;
+			total += over[l] ? lcount[l] : 0;
+		}
+		start[nlabels] = total;
+
+		std::vector<size_t> members(total);
+		{
+			std::vector<size_t> cur(start);
+			for(size_t i = 0; i < m; i++)
+			{
+				size_t l = cluster_ids[i];
+				if(l != 0 && over[l])
+					members[cur[l]++] = i;
+			}
+		}
+
+		//CSR of MST edge indices, grouped by over-cap label.  Two linear passes over the
+		//(already ascending) MST; each bucket is then sorted without re-sorting.
+		std::vector<size_t> estart(nlabels + 1, 0);
+		size_t etotal = 0;
+		for(size_t l = 1; l < nlabels; l++)
+		{
+			estart[l] = etotal;
+			if(over[l])
+			{
+				for(const Edge &e : mst)
+				{
+					size_t a = cluster_ids[e.u];
+					if(a == l && a == cluster_ids[e.v])
+						etotal++;
+				}
+			}
+		}
+		estart[nlabels] = etotal;
+
+		std::vector<size_t> eidx(etotal);
+		{
+			std::vector<size_t> cur(estart);
+			for(size_t k = 0; k < mst.size(); k++)
+			{
+				size_t a = cluster_ids[mst[k].u];
+				if(a != 0 && a == cluster_ids[mst[k].v] && over[a])
+					eidx[cur[a]++] = k;
+			}
+		}
+
+		//point id -> index within its group's local reindexing
+		std::vector<size_t> pos(m, std::numeric_limits<size_t>::max());
+
+		std::vector<size_t> parent;
+		std::vector<size_t> usize;
+		std::vector<double> umass;
+
+		size_t next_label = highest + 1;
+
+		for(size_t l = 1; l < nlabels; l++)
+		{
+			if(!over[l])
+				continue;
+
+			size_t base = start[l];
+			size_t len = start[l + 1] - base;
+			if(len == 0)
+				continue;
+
+			for(size_t i = 0; i < len; i++)
+				pos[members[base + i]] = i;
+
+			parent.resize(len);
+			usize.resize(len);
+			umass.resize(len);
+			for(size_t i = 0; i < len; i++)
+			{
+				parent[i] = i;
+				usize[i] = 1;
+				umass[i] = point_mass[members[base + i]];
+			}
+
+			auto find = [&](size_t x) -> size_t
+				{
+					while(parent[x] != x)
+					{
+						parent[x] = parent[parent[x]];
+						x = parent[x];
+					}
+					return x;
+				};
+
+			//greedy capped agglomeration: keep the densest links, refuse any merge that
+			//would push a piece past a maximum bound
+			for(size_t k = estart[l]; k < estart[l + 1]; k++)
+			{
+				const Edge &e = mst[eidx[k]];
+				size_t a = find(pos[e.u]);
+				size_t b = find(pos[e.v]);
+				if(a == b)
+					continue;
+
+				size_t nc = usize[a] + usize[b];
+				double nm = umass[a] + umass[b];
+				if(!policy.accepts_max(nm, nc))
+					continue;
+
+				if(usize[a] < usize[b])
+					std::swap(a, b);
+				parent[b] = a;
+				usize[a] = nc;
+				umass[a] = nm;
+			}
+
+			//assign each piece a label, applying the minimum bounds
+			for(size_t i = 0; i < len; i++)
+			{
+				size_t r = find(i);
+				size_t slot = members[base + i];
+				cluster_ids[slot] = 0;	//provisional; resolved per root below
+			}
+
+			//one label per surviving root, in ascending local-index order
+			std::vector<size_t> root_label(len, 0);
+			std::vector<char> assigned(len, 0);
+			for(size_t i = 0; i < len; i++)
+			{
+				size_t r = find(i);
+				if(!assigned[r])
+				{
+					assigned[r] = 1;
+					root_label[r] = policy.accepts_min(umass[r], usize[r]) ? next_label++ : 0;
+				}
+				cluster_ids[members[base + i]] = root_label[r];
+			}
+		}
+
+		//compact the positive labels back to 1..K so the returned ids stay contiguous
+		size_t top = 0;
+		for(size_t l : cluster_ids)
+			if(l > top)
+				top = l;
+		if(top == 0)
+			return;
+
+		std::vector<char> used(top + 1, 0);
+		for(size_t l : cluster_ids)
+			if(l != 0)
+				used[l] = 1;
+
+		std::vector<size_t> remap(top + 1, 0);
+		size_t next_compact = 0;
+		for(size_t l = 0; l <= top; l++)
+			if(used[l])
+				remap[l] = ++next_compact;
+
+		for(size_t i = 0; i < m; i++)
+			if(cluster_ids[i] != 0)
+				cluster_ids[i] = remap[cluster_ids[i]];
+	}
+
 	//Clusters candidate edges and point weights to per-point cluster ids (0 = noise).
-	//The nearest neighbors candidate graph is generally a spanning forest (well-separated clusters share no candidate
-	// edge); BuildMST returns one tree per component and the forest roots are selected directly by SelectClusters
-	// (the "multiple tree roots" approach), so no artificial bridge edges are introduced.
+	//
+	//min_cluster_cases / min_cluster_weight are lower bounds on a cluster (both optional;
+	//pass 0 / 0.0 for "unconstrained").  max_cluster_cases / max_cluster_weight are upper
+	//bounds; 0 / 0.0 means unbounded.  Oversized groups are re-partitioned by capped
+	//Kruskal on their own MST edges, which yields connected clumps cut at the weakest
+	//links.  Groups that fit the bounds are untouched.
+	template<typename WeightFn>
+	inline std::vector<size_t> Cluster(size_t m, std::vector<Edge> edges,
+		const WeightFn &weight_func, size_t min_cluster_cases, double min_cluster_weight,
+		size_t max_cluster_cases, double max_cluster_weight)
+	{
+		if(m == 0)
+			return std::vector<size_t>();
+
+		const SizePolicy policy = NormalizeSizePolicy(min_cluster_cases, min_cluster_weight,
+			max_cluster_cases, max_cluster_weight);
+
+		//the MST is retained: EnforceMaximums needs it, and it is already in ascending
+		//weight order, so the per-group buckets need no further sorting
+		std::vector<Edge> mst = BuildMST(m, std::move(edges));
+		std::vector<SingleLinkageNode> slt = BuildSingleLinkageTree(m, mst, weight_func);
+		std::vector<CondensedEdge> condensed = CondenseTree(m, std::move(slt), weight_func, policy);
+		std::vector<double> birth = ClusterBirthLambdas(m, condensed);
+		std::vector<double> stability = ComputeStabilities(m, condensed, birth);
+		std::vector<char> selected = SelectClusters(m, condensed, std::move(stability), std::move(birth));
+		std::vector<size_t> cluster_ids = AssignClusterIds(m, condensed, selected);
+
+		if(policy.has_max())
+		{
+			std::vector<double> point_mass(m);
+			for(size_t i = 0; i < m; i++)
+				point_mass[i] = weight_func(i);
+			EnforceMaximums(cluster_ids, mst, point_mass, policy);
+		}
+
+		return cluster_ids;
+	}
+
+	//convenience overload for callers that only constrain mass
 	template<typename WeightFn>
 	inline std::vector<size_t> Cluster(size_t m, std::vector<Edge> edges,
 		const WeightFn &weight_func, double min_cluster_weight)
 	{
-		//move data structures in and pass by value so each method frees the memory when it's no longer needed
-		std::vector<Edge> mst = BuildMST(m, std::move(edges));
-		std::vector<SingleLinkageNode> slt = BuildSingleLinkageTree(m, std::move(mst), weight_func);
-		std::vector<CondensedEdge> condensed = CondenseTree(m, std::move(slt), weight_func, min_cluster_weight);
-		std::vector<double> birth = ClusterBirthLambdas(m, condensed);
-		std::vector<double> stability = ComputeStabilities(m, condensed, birth);
-		std::vector<char> selected = SelectClusters(m, condensed, std::move(stability), std::move(birth));
-		return AssignClusterIds(m, condensed, selected);
+		return Cluster(m, std::move(edges), weight_func, 0, min_cluster_weight, 0, 0.0);
 	}
 }

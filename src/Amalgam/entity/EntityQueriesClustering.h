@@ -82,22 +82,22 @@ namespace EntityClustering
 	//(cases) or 0.0 (mass) means unbounded.
 	struct SizePolicy
 	{
-		size_t min_cases;
-		double min_mass;
-		size_t max_cases;
-		double max_mass;
+		size_t minCases;
+		double minMass;
+		size_t maxCases;
+		double maxMass;
 
 		//true if a branch holding (count, mass) is allowed to be a cluster
 		inline bool accepts_min(double mass, size_t count) const
 		{
-			return count >= min_cases && mass >= min_mass;
+			return count >= minCases && mass >= minMass;
 		}
 
 		//true if (count, mass) violates an upper bound
 		inline bool exceeds_max(double mass, size_t count) const
 		{
-			return (max_cases != 0 && count > max_cases)
-				|| (max_mass > 0.0 && mass > max_mass);
+			return (maxCases != 0 && count > maxCases)
+				|| (maxMass > 0.0 && mass > maxMass);
 		}
 
 		inline bool accepts_max(double mass, size_t count) const
@@ -107,25 +107,25 @@ namespace EntityClustering
 
 		inline bool has_max() const
 		{
-			return max_cases != 0 || max_mass > 0.0;
+			return maxCases != 0 || maxMass > 0.0;
 		}
 	};
 
 	//Defensive normalisation.  A maximum below its matching minimum can never be met;
 	//raising it to the minimum avoids the degenerate case where every cluster is split
 	//and then deleted by the minimum filter (which would return all-noise).
-	inline SizePolicy NormalizeSizePolicy(size_t min_cluster_cases, double min_cluster_weight,
-		size_t max_cluster_cases, double max_cluster_weight)
+	inline SizePolicy NormalizeSizePolicy(
+		double min_cluster_weight, size_t min_cluster_cases, double max_cluster_weight, size_t max_cluster_cases)
 	{
 		SizePolicy p;
-		p.min_cases = min_cluster_cases;
-		p.min_mass = min_cluster_weight;
-		p.max_cases = max_cluster_cases;
-		p.max_mass = max_cluster_weight;
-		if(p.max_cases != 0 && p.max_cases < p.min_cases)
-			p.max_cases = p.min_cases;
-		if(p.max_mass > 0.0 && p.max_mass < p.min_mass)
-			p.max_mass = p.min_mass;
+		p.minCases = min_cluster_cases;
+		p.minMass = min_cluster_weight;
+		p.maxCases = max_cluster_cases;
+		p.maxMass = max_cluster_weight;
+		if(p.maxCases != 0 && p.maxCases < p.minCases)
+			p.maxCases = p.minCases;
+		if(p.maxMass > 0.0 && p.maxMass < p.minMass)
+			p.maxMass = p.minMass;
 		return p;
 	}
 
@@ -387,7 +387,7 @@ namespace EntityClustering
 				{
 					//only one side is big enough: the current cluster continues into it.
 					//A big leaf clears the bounds on its own merits (it has enough mass and,
-					//if min_cases == 1, enough cases), so it joins the current cluster.
+					//if minCases == 1, enough cases), so it joins the current cluster.
 					if(child >= m)
 					{
 						node_cluster_id[child - m] = cluster_id;
@@ -782,15 +782,14 @@ namespace EntityClustering
 	//Kruskal on their own MST edges, which yields connected clumps cut at the weakest
 	//links.  Groups that fit the bounds are untouched.
 	template<typename WeightFn>
-	inline std::vector<size_t> Cluster(size_t m, std::vector<Edge> edges,
-		const WeightFn &weight_func, size_t min_cluster_cases, double min_cluster_weight,
-		size_t max_cluster_cases, double max_cluster_weight)
+	inline std::vector<size_t> Cluster(size_t m, std::vector<Edge> edges, const WeightFn &weight_func,
+		double min_cluster_weight, size_t min_cluster_cases, double max_cluster_weight, size_t max_cluster_cases)
 	{
 		if(m == 0)
 			return std::vector<size_t>();
 
-		const SizePolicy policy = NormalizeSizePolicy(min_cluster_cases, min_cluster_weight,
-			max_cluster_cases, max_cluster_weight);
+		const SizePolicy policy =
+			NormalizeSizePolicy(min_cluster_weight, min_cluster_cases, max_cluster_weight, max_cluster_cases);
 
 		//the MST is retained: EnforceMaximums needs it, and it is already in ascending
 		//weight order, so the per-group buckets need no further sorting
@@ -811,13 +810,5 @@ namespace EntityClustering
 		}
 
 		return cluster_ids;
-	}
-
-	//convenience overload for callers that only constrain mass
-	template<typename WeightFn>
-	inline std::vector<size_t> Cluster(size_t m, std::vector<Edge> edges,
-		const WeightFn &weight_func, double min_cluster_weight)
-	{
-		return Cluster(m, std::move(edges), weight_func, 0, min_cluster_weight, 0, 0.0);
 	}
 }

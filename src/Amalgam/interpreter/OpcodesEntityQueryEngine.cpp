@@ -2297,22 +2297,26 @@ static OpcodeInitializer _ENT_QUERY_ENTITY_CLUSTERS(ENT_QUERY_ENTITY_CLUSTERS, &
 	d.parameters = OpcodeDetails::ParameterSchema{
 		OpcodeDetails::ParameterGroup({"selection_bandwidth", OpcodeDetails::DataType::NUMBER | OpcodeDetails::DataType::LIST}),
 		OpcodeDetails::ParameterGroup({"labels", OpcodeDetails::DataType::LIST_OF_ENTITY_LABELS}),
-		OpcodeDetails::ParameterGroup({"min_cluster_weight", OpcodeDetails::DataType::NUMBER}),
+		OpcodeDetails::ParameterGroup({"cluster_constraints",
+			OpcodeDetails::DataType::NUMBER | OpcodeDetails::DataType::LIST_OF_NUMBERS}),
 		OpcodeDetails::ParameterGroup({"p_value", OpcodeDetails::DataType::NUMBER, true}),
 		OpcodeDetails::ParameterGroup({"weights", OpcodeDetails::DataType::LIST | OpcodeDetails::DataType::ASSOC, true}),
 		OpcodeDetails::ParameterGroup({"attributes", OpcodeDetails::DataType::LIST | OpcodeDetails::DataType::ASSOC, true}),
 		OpcodeDetails::ParameterGroup({"deviations", OpcodeDetails::DataType::LIST | OpcodeDetails::DataType::ASSOC, true}),
-		OpcodeDetails::ParameterGroup({"weights_selection_features", OpcodeDetails::DataType::LIST_OF_ENTITY_LABELS | OpcodeDetails::DataType::ENTITY_LABEL, true}),
-		OpcodeDetails::ParameterGroup({"distance_transform", OpcodeDetails::DataType::NUMBER | OpcodeDetails::DataType::STRING, true}),
+		OpcodeDetails::ParameterGroup({"weights_selection_features",
+			OpcodeDetails::DataType::LIST_OF_ENTITY_LABELS | OpcodeDetails::DataType::ENTITY_LABEL, true}),
+		OpcodeDetails::ParameterGroup({"distance_transform",
+			OpcodeDetails::DataType::NUMBER | OpcodeDetails::DataType::STRING, true}),
 		OpcodeDetails::ParameterGroup({"entity_weight_label", OpcodeDetails::DataType::ENTITY_LABEL, true}),
 		OpcodeDetails::ParameterGroup({"random_seed", OpcodeDetails::DataType::STRING, true}),
 		OpcodeDetails::ParameterGroup({"radius_label", OpcodeDetails::DataType::ENTITY_LABEL, true}),
 		OpcodeDetails::ParameterGroup({"numerical_precision", OpcodeDetails::DataType::STRING, true}),
-		OpcodeDetails::ParameterGroup({"output_sorted_list", OpcodeDetails::DataType::BOOL | OpcodeDetails::DataType::ENTITY_LABEL | OpcodeDetails::DataType::LIST_OF_ENTITY_LABELS, true})
+		OpcodeDetails::ParameterGroup({"output_sorted_list",
+			OpcodeDetails::DataType::BOOL | OpcodeDetails::DataType::ENTITY_LABEL | OpcodeDetails::DataType::LIST_OF_ENTITY_LABELS, true})
 	};
 	d.returns = OpcodeDetails::DataType::QUERY;
 	d.allowsConcurrency = true;
-	d.description = R"(When used as a query argument, computes a cluster id for each of the entities using the HDBSCAN algorithm.  `min_cluster_weight` is the smallest accumulated entity weight that will be considered a cluster, and can be 0.  The cluster ids returned are nonnegative integers, with the id of zero denoting entities that are independent and isolated from all clusters (noise).  See Distance and Surprisal Calculations for details on the other parameters and how distance is computed.  If `output_sorted_list` is not specified or is false, then it will return an assoc of entity string id as the key with the cluster id as the value; if `output_sorted_list` is true, then it will return a list of lists, where the first list is the entity ids and the second list contains the corresponding cluster ids, where both lists are in sorted order starting with the closest or most important (based on whether `distance_weight_exponent` is positive or negative respectively). If `output_sorted_list` is a string, then it will additionally return a list where the values correspond to the values of the labels for each respective entity.  If `output_sorted_list` is a list of strings, then it will additionally return a list of values for each of the label values for each respective entity.)";
+	d.description = R"(When used as a query argument, computes a cluster id for each of the entities using the HDBSCAN algorithm.  If `cluster_constraints` is a number, then it is the smallest accumulated entity weight that will be considered a cluster, and can be 0, and if `entity_weight_label` is not specified, then each entity has a weight of 1.  If `cluster_constraints` is a list of numbers, then it optionally contains the minimum cluster weight, the minimum number of entities per cluster, the maximum cluster weight, and the maximum number of entities per cluster, in that order.  The cluster ids returned are nonnegative integers, with the id of zero denoting entities that are independent and isolated from all clusters (noise).  See Distance and Surprisal Calculations for details on the other parameters and how distance is computed.  If `output_sorted_list` is not specified or is false, then it will return an assoc of entity string id as the key with the cluster id as the value; if `output_sorted_list` is true, then it will return a list of lists, where the first list is the entity ids and the second list contains the corresponding cluster ids, where both lists are in sorted order starting with the closest or most important (based on whether `distance_weight_exponent` is positive or negative respectively). If `output_sorted_list` is a string, then it will additionally return a list where the values correspond to the values of the labels for each respective entity.  If `output_sorted_list` is a list of strings, then it will additionally return a list of values for each of the label values for each respective entity.)";
 	d.examples = MakeAmalgamExamples({
 		{R"&((seq
 	(create_entities "entity1" (assoc "x" 0 "y" 0))

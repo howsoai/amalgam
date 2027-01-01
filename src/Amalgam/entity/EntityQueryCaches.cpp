@@ -387,8 +387,10 @@ void EntityQueryCaches::GetMatchingEntitiesFromDistanceQuery(EvaluableNodeType q
 		}
 		else //ENT_QUERY_ENTITY_CLUSTERS
 		{
+			auto &cluster_constraints = std::get<EntityQuery::Distance::Clusters>(distance_cond.target);
 			conviction_processor.ComputeCaseClusters(*ents_to_compute_ptr, results_buffer,
-				std::get<EntityQuery::Distance::Clusters>(distance_cond.target).minWeight);
+				cluster_constraints.minWeight, cluster_constraints.minCases,
+				cluster_constraints.maxWeight, cluster_constraints.maxCases);
 		}
 
 		//clear compute_results as it may have been used for intermediate results

@@ -624,10 +624,13 @@ public:
 	}
 
 	//computes clusters for each entity and sets the corresponding index of clusters_out to the
-	//cluster id (a positive integer per cluster; 0 means noise / not assigned to any cluster).
-	//minimum_cluster_weight is the least summed entity weight that can constitute a cluster.
+	// cluster id (a positive integer per cluster; 0 means noise / not assigned to any cluster)
+	//min_cluster_weight and max_cluster_weight are the least and most summed entity weight that can constitute a cluster,
+	// and min_cluster_cases and max_cluster_cases are the total number of cases that constrain cluster size
+	//a value of 0 for any of the constraints means the constraint will be ignored
 	void ComputeCaseClusters(EntityReferenceSet &entities_to_compute,
-		std::vector<double> &clusters_out, double minimum_cluster_weight);
+		std::vector<double> &clusters_out, double min_cluster_weight, size_t min_cluster_cases,
+		double max_cluster_weight, size_t max_cluster_cases);
 
 	protected:
 

@@ -685,8 +685,32 @@ namespace EntityQueryBuilder
 		}
 		else if(condition_type == ENT_QUERY_ENTITY_CLUSTERS)
 		{
-			EvaluableNode *cluster_size = ocn[POSITION_OR_ENTITIES_OR_MIN_CLUSTER_WEIGHT];
-			cur_condition.target.emplace<EntityQuery::Distance::Clusters>(std::max<double>(0.0, EvaluableNode::ToNumber(cluster_size, 1.0)));
+			EvaluableNode *cluster_constraints_node = ocn[POSITION_OR_ENTITIES_OR_MIN_CLUSTER_WEIGHT];
+			auto &cluster_constraints = cur_condition.target.emplace<EntityQuery::Distance::Clusters>();
+
+			if(EvaluableNode::IsOrderedArray(cluster_constraints_node))
+			{
+				auto &cc_ocn = cluster_constraints_node->GetOrderedChildNodesReference();
+				if(cc_ocn.size() > 0)
+				{
+					cluster_constraints.minWeight = EvaluableNode::ToNumber(cc_ocn[0], 0.0);
+					if(cc_ocn.size() > 1)
+					{
+						cluster_constraints.minCases = static_cast<size_t>(EvaluableNode::ToNumber(cc_ocn[1], 0.0));
+						if(cc_ocn.size() > 2)
+						{
+							cluster_constraints.maxWeight = EvaluableNode::ToNumber(cc_ocn[2], 0.0);
+							if(cc_ocn.size() > 3)
+								cluster_constraints.maxCases =
+									static_cast<size_t>(EvaluableNode::ToNumber(cc_ocn[3], 0.0));
+						}
+					}
+				}
+			}
+			else //treat as single number
+			{
+				cluster_constraints.minWeight = EvaluableNode::ToNumber(cluster_constraints_node, 0.0);
+			}
 		}
 		else //ENT_QUERY_NEAREST_GENERALIZED_DISTANCE or ENT_QUERY_WITHIN_GENERALIZED_DISTANCE
 		{

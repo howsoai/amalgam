@@ -101,6 +101,9 @@ struct EntityQuery
 		struct Clusters
 		{
 			double minWeight = 0.0;
+			size_t minCases = 0;
+			double maxWeight = 0.0;
+			size_t maxCases = 0;
 		};
 
 		std::variant<Neighbors, Statistics, Positions, Clusters> target;

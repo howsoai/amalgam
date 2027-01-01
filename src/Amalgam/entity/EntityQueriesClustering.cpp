@@ -3,7 +3,8 @@
 #include "EntityQueriesClustering.h"
 
 void EntityQueriesDensityProcessor::ComputeCaseClusters(EntityReferenceSet &entities_to_compute,
-		std::vector<double> &clusters_out, double minimum_cluster_weight)
+	std::vector<double> &clusters_out, double min_cluster_weight, size_t min_cluster_cases,
+	double max_cluster_weight, size_t max_cluster_cases)
 {
 	//prime the cache
 #ifdef MULTITHREAD_SUPPORT
@@ -68,7 +69,7 @@ void EntityQueriesDensityProcessor::ComputeCaseClusters(EntityReferenceSet &enti
 			distanceTransform->GetEntityWeight(entity, entity_weight);
 			return entity_weight;
 		},
-		minimum_cluster_weight);
+		min_cluster_weight, min_cluster_cases, max_cluster_weight, max_cluster_cases);
 
 	clusters_out.clear();
 	clusters_out.reserve(num_entities);

@@ -88,24 +88,24 @@ namespace EntityClustering
 		double maxMass;
 
 		//true if a branch holding (count, mass) is allowed to be a cluster
-		inline bool accepts_min(double mass, size_t count) const
+		inline bool AcceptsMin(double mass, size_t count) const
 		{
 			return count >= minCases && mass >= minMass;
 		}
 
 		//true if (count, mass) violates an upper bound
-		inline bool exceeds_max(double mass, size_t count) const
+		inline bool ExceedsMax(double mass, size_t count) const
 		{
 			return (maxCases != 0 && count > maxCases)
 				|| (maxMass > 0.0 && mass > maxMass);
 		}
 
-		inline bool accepts_max(double mass, size_t count) const
+		inline bool AcceptsMax(double mass, size_t count) const
 		{
-			return !exceeds_max(mass, count);
+			return !ExceedsMax(mass, count);
 		}
 
-		inline bool has_max() const
+		inline bool HasMax() const
 		{
 			return maxCases != 0 || maxMass > 0.0;
 		}
@@ -321,7 +321,7 @@ namespace EntityClustering
 				double mass;
 				size_t count;
 				NodeSize(id, m, weight_func, nodes, mass, count);
-				if(policy.accepts_min(mass, count))
+				if(policy.AcceptsMin(mass, count))
 				{
 					node_cluster_id[id - m] = next_cluster_id++;
 					pending_nodes.push_back(id);
@@ -351,7 +351,7 @@ namespace EntityClustering
 			{
 				NodeSize(children[c], m, weight_func, nodes, masses[c], counts[c]);
 				//a branch is big only if it clears BOTH lower bounds
-				is_big[c] = policy.accepts_min(masses[c], counts[c]);
+				is_big[c] = policy.AcceptsMin(masses[c], counts[c]);
 			}
 
 			int num_big = (is_big[0] ? 1 : 0) + (is_big[1] ? 1 : 0);
@@ -577,7 +577,7 @@ namespace EntityClustering
 		const std::vector<double> &point_mass, const SizePolicy &policy)
 	{
 		const size_t m = cluster_ids.size();
-		if(m == 0 || !policy.has_max())
+		if(m == 0 || !policy.HasMax())
 			return;
 
 		size_t highest = 0;
@@ -606,7 +606,7 @@ namespace EntityClustering
 		size_t n_over = 0;
 		for(size_t l = 1; l < nlabels; l++)
 		{
-			over[l] = policy.exceeds_max(lmass[l], lcount[l]) ? 1 : 0;
+			over[l] = policy.ExceedsMax(lmass[l], lcount[l]) ? 1 : 0;
 			n_over += over[l];
 		}
 		if(n_over == 0)
@@ -717,7 +717,7 @@ namespace EntityClustering
 
 				size_t nc = usize[a] + usize[b];
 				double nm = umass[a] + umass[b];
-				if(!policy.accepts_max(nm, nc))
+				if(!policy.AcceptsMax(nm, nc))
 					continue;
 
 				if(usize[a] < usize[b])
@@ -744,7 +744,7 @@ namespace EntityClustering
 				if(!assigned[r])
 				{
 					assigned[r] = 1;
-					root_label[r] = policy.accepts_min(umass[r], usize[r]) ? next_label++ : 0;
+					root_label[r] = policy.AcceptsMin(umass[r], usize[r]) ? next_label++ : 0;
 				}
 				cluster_ids[members[base + i]] = root_label[r];
 			}
@@ -801,7 +801,7 @@ namespace EntityClustering
 		std::vector<char> selected = SelectClusters(m, condensed, std::move(stability), std::move(birth));
 		std::vector<size_t> cluster_ids = AssignClusterIds(m, condensed, selected);
 
-		if(policy.has_max())
+		if(policy.HasMax())
 		{
 			std::vector<double> point_mass(m);
 			for(size_t i = 0; i < m; i++)
